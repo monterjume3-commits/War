@@ -48,12 +48,23 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #view #s0,#view #s2{right:12px}#view #s1,#view #s3{right:76px}
 #book div{padding:2px}#book img{width:100%;display:block;border-radius:4px}
 </style>
+<style>
+#view #s0,#view #s1,#view #s2,#view #s3{width:40px;height:60px;font-size:.6rem}
+#view #s0,#view #s1{bottom:84px}#view #s2,#view #s3{bottom:150px}
+#view #s1,#view #s3{right:58px}
+#book{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+#book div{font-size:.6rem}
+#card{position:fixed;inset:0;z-index:4;background:#000a;display:flex;align-items:center;justify-content:center;gap:14px;padding:16px}
+#card img{height:min(60vh,220px);border-radius:8px}
+#card section{background:var(--card);border-radius:10px;padding:12px;max-width:260px}
+</style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
 <div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
+<div id="card" hidden></div>
 <div id="turn">หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น<br>(เปิดหมุนหน้าจออัตโนมัติ)</div>
 </div>
 <script src="cards.js"></script>
@@ -70,8 +81,8 @@ const COMMON=[...S.flatMap(s=>RANK.map(r=>s+' '+r)),...T.flatMap(s=>[...RANK,'Pa
 const passive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
 const bonus=()=>{const n=f=>me.cards.filter(f).length;return {atk:2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:n(c=>c.startsWith('♦ ')),hp:5*n(c=>c.startsWith('เหรียญ '))}};
 const N=41,C=20,KEY='war-world';
-const MON=[['สไลม์','หนูยักษ์'],['โจรป่า','คนเถื่อน'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
-const BOSS=[['ราชาสไลม์',27,20,0],['ต้นไม้ปีศาจ',20,7,1],['ราชันเงา',3,3,2]];
+const MON=[['สไลม์','ค้างคาวยักษ์'],['โจรป่า','คนเถื่อน'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
+const BOSS=[['ราชาสไลม์',27,20,0],['มังกรป่า',20,7,1],['ราชันเงา',3,3,2]];
 let me=null,mobs=[],chests=[],logs=[],gen=0;
 try{me=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
@@ -133,7 +144,29 @@ function loadModels(){
     },done);
   })));
 }
-const ready=loadModels();
+function loadExtra(){
+  if(!window.THREE||!THREE.GLTFLoader)return Promise.resolve();
+  const loader=new THREE.GLTFLoader();
+  return Promise.all(['slime','bat','dragon'].map(k=>new Promise(done=>{
+    loader.load('models/'+k+'.glb',g=>{
+      const as=(re,name)=>{const c=g.animations.find(a=>re.test(a.name));if(!c)return null;const n=c.clone();n.name=name;return n};
+      g.animations=[as(/Idle|Flying/,'Idle'),as(/Walk|Flying/,'Running_A'),as(/Attack/,'1H_Melee_Attack_Chop')].filter(Boolean);
+      const box=new THREE.Box3(),v=new THREE.Vector3();
+      g.scene.updateMatrixWorld(true);
+      g.scene.traverse(o=>{
+        if(!o.isMesh)return;o.frustumCulled=false;
+        if(o.isSkinnedMesh)o.skeleton.update();
+        const p=o.geometry.attributes.position;
+        for(let i=0;i<p.count;i++){
+          if(o.isSkinnedMesh)o.boneTransform(i,v);else v.fromBufferAttribute(p,i);
+          box.expandByPoint(v.applyMatrix4(o.matrixWorld));
+        }
+      });
+      g.h=box.max.y-box.min.y;g.low=box.min.y;lib[k]=g;done();
+    },undefined,done);
+  })));
+}
+const ready=Promise.all([loadModels(),loadExtra()]);
 function play3(o,n){
   const u=o.userData;if(!u.mx||u.now===n)return;
   const clip=u.clips.find(c=>c.name===n);if(!clip)return;
@@ -157,6 +190,12 @@ function inst(k,list,h){
 function model(m){
   const g=new THREE.Group(),k=m.z*2.5+1,b=m.boss?2.5:1;
   const key=m.z==1&&!m.boss?(m.i?'barb':'rogue'):m.z==2?(m.i||m.boss?'warrior':'minion'):null;
+  const ex=m.boss?['slime','dragon'][m.z]:m.z==0?(m.i?'bat':'slime'):null;
+  if(lib[ex]){
+    const h=m.boss?1.8:.8,c=char(ex,h);c.children[0].position.y=-lib[ex].low*h/lib[ex].h;
+    c.position.set(m.x,0,m.y);shadow(m.boss?.6:.35,c);dyn.add(c);
+    m.max=m.hp=Math.round((14+k*8)*b);m.atk=Math.round((2+k*2)*(m.boss?1.5:1));m.xp=Math.round(k*10*b);m.cd=0;m.g=c;return;
+  }
   if(lib[key]){
     const c=char(key,m.boss?2:1.15);c.position.set(m.x,0,m.y);shadow(m.boss?.6:.35,c);dyn.add(c);
     m.max=m.hp=Math.round((14+k*8)*b);m.atk=Math.round((2+k*2)*(m.boss?1.5:1));m.xp=Math.round(k*10*b);m.cd=0;m.g=c;return;
@@ -272,7 +311,7 @@ function hud(){
     b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
   if($('bookbox').hidden){save();return}
-  const cell=n=>me.cards.includes(n)?`<div class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
+  const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
   const all=[...SPECIAL,...COMMON],bn=bonus();
   const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>แพสซีฟ (ได้ผลเอง): โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
   if($('book').innerHTML!==book)$('book').innerHTML=book;
@@ -308,6 +347,19 @@ $('view').onpointerdown=e=>{if(e.target.tagName=='CANVAS'){drag=e.pointerId;e.ta
 $('view').onpointermove=e=>{if(e.pointerId===drag)yaw-=e.movementX*.01};
 $('view').onpointerup=$('view').onpointercancel=e=>{if(e.pointerId===drag)drag=null};
 $('open').onclick=()=>{$('bookbox').hidden=false;hud()};
+function about(c){
+  if(passive(c))return 'แพสซีฟ (ได้ผลเอง): '+(c.startsWith('♦ ')?'ป้องกัน +1':c.startsWith('เหรียญ ')?'พลังชีวิตสูงสุด +5':'โจมตี +2');
+  if(c.startsWith('♣ ')){const r=c.split(' ')[1];return `แอคทีฟ: โอกาส 50% โจมตี ${((r=='A'?1:+r)+me.lv)*2} ถ้าพลาดไม่เกิดผล · คูลดาวน์ 3 วิ`}
+  const [n,d,h,b]=info(c),t=[d&&'โจมตี '+d,h&&'ฟื้นพลัง '+h,b&&'โล่ '+b].filter(Boolean);
+  return `แอคทีฟ: ${t.join(' · ')} · คูลดาวน์ ${SPECIAL.includes(c)?15:3} วิ`;
+}
+$('book').onclick=e=>{
+  const el=e.target.closest('[data-c]');if(!el)return;
+  const c=el.dataset.c,im=window.CARD_IMG&&CARD_IMG[c];
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><p>${about(c)}</p><button>ปิด</button></section>`;
+  $('card').hidden=false;
+};
+$('card').onclick=e=>{if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true};
 $('close').onclick=()=>$('bookbox').hidden=true;
 let armed=false;
 $('reset').onclick=()=>{
