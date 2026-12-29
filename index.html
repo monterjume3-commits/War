@@ -28,6 +28,7 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #top p{margin:0;font-weight:700}
 #view #open{right:8px;top:calc(6px + env(safe-area-inset-top,0px));width:auto;height:auto;border-radius:8px;padding:6px 10px}
 #stick{left:calc(20px + env(safe-area-inset-left,0px))}
+#book h3{grid-column:1/-1;margin:8px 0 0;font-size:1rem}
 #bookbox{position:absolute;inset:0;overflow:auto;padding:10px;background:var(--bg);z-index:2}
 #book{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
 #turn{display:none}
@@ -56,13 +57,16 @@ const $=id=>document.getElementById(id),rnd=n=>Math.random()*n|0,pick=a=>a[rnd(a
 const S=['♠','♥','♦','♣'],T=['ถ้วย','ดาบ','ไม้เท้า','เหรียญ'],RANK=['A',2,3,4,5,6,7,8,9,10];
 const SPECIAL=[...'The Fool,The Magician,The High Priestess,The Empress,The Emperor,The Hierophant,The Lovers,The Chariot,Strength,The Hermit,Wheel of Fortune,Justice,The Hanged Man,Death,Temperance,The Devil,The Tower,The Star,The Moon,The Sun,Judgement,The World'.split(','),...T.flatMap(s=>['King','Queen','Knight'].map(r=>r+' '+s)),...S.flatMap(s=>['K','Q','J'].map(r=>r+s)),'Joker สี','Joker ดำ'];
 const COMMON=[...S.flatMap(s=>RANK.map(r=>s+' '+r)),...T.flatMap(s=>[...RANK,'Page'].map(r=>s+' '+r))];
+// แพสซีฟ: ทาโรต์ชุดใหญ่ (โจมตี), ♦ (ป้องกัน), เหรียญ (พลังชีวิต) ที่เหลือเป็นแอคทีฟ
+const passive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
+const bonus=()=>{const n=f=>me.cards.filter(f).length;return {atk:2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:n(c=>c.startsWith('♦ ')),hp:5*n(c=>c.startsWith('เหรียญ '))}};
 const N=41,C=20,KEY='war-world';
 const MON=[['สไลม์','หนูยักษ์'],['หมาป่า','แมงมุมพิษ'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
 const BOSS=[['ราชาสไลม์',27,20,0],['ต้นไม้ปีศาจ',20,7,1],['ราชันเงา',3,3,2]];
 let me=null,mobs=[],chests=[],logs=[];
 try{me=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
-const say=m=>logs.unshift(m),max=()=>40+me.lv*10;
+const say=m=>logs.unshift(m),max=()=>40+me.lv*10+bonus().hp;
 const dist=(x,y)=>Math.max(Math.abs(x-C),Math.abs(y-C)),zone=(x,y)=>dist(x,y)<9?0:dist(x,y)<15?1:2;
 const rock=(x,y)=>dist(x,y)>2&&(x*7+y*13+x*y)%11==0&&!BOSS.some(b=>b[1]==x&&b[2]==y);
 function free(){
@@ -161,18 +165,18 @@ function hit(m,d){
   fill();
 }
 function fill(){
-  const left=me.cards.filter(c=>!slots.includes(c));
+  const left=me.cards.filter(c=>!passive(c)&&!slots.includes(c));
   slots.forEach((s,i)=>{if(!s&&left.length)slots[i]=left.splice(rnd(left.length),1)[0]});
 }
-function attack(){if(atkCd>0)return;atkCd=.4;const m=nearest(1.7);if(m)hit(m,4+me.lv)}
+function attack(){if(atkCd>0)return;atkCd=.4;const m=nearest(1.7);if(m)hit(m,4+me.lv+bonus().atk)}
 function skill(i){
   const c=slots[i];if(!c||cds[i]>0)return;
   const [n,d,h,b]=info(c),m=nearest(3);
   if(d&&!m&&!h){say('ไม่มีเป้าหมายใกล้ ๆ');return hud()}
   me.hp=Math.min(max(),me.hp+h);hurtShield+=b;say(n);
   cds[i]=SPECIAL.includes(c)?15:3;
-  if(m&&d)hit(m,d);
-  const left=me.cards.filter(x=>!slots.includes(x));
+  if(m&&d)hit(m,d+bonus().atk);
+  const left=me.cards.filter(x=>!passive(x)&&!slots.includes(x));
   if(left.length&&!SPECIAL.includes(c))slots[i]=pick(left);
   hud();
 }
@@ -197,7 +201,7 @@ function loop(t){
     m.g.position.y=Math.abs(Math.sin(t/260+m.x))*.09;
     if(d<4&&d>.9&&dist(m.x,m.y)>2){m.x+=(me.x-m.x)/d*1.6*dt;m.y+=(me.y-m.y)/d*1.6*dt;m.g.position.x=m.x;m.g.position.z=m.y}
     if(d<1.2&&m.cd<=0&&!jumpT){
-      m.cd=1.2;const a=Math.max(0,m.atk-hurtShield);hurtShield=Math.max(0,hurtShield-m.atk);me.hp-=a;
+      m.cd=1.2;const a=Math.max(0,Math.max(1,m.atk-bonus().def)-hurtShield);hurtShield=Math.max(0,hurtShield-m.atk);me.hp-=a;
       if(me.hp<=0){say('คุณแพ้ กลับเมือง');me.hp=max();me.x=me.y=C;break}
     }
   }
@@ -216,7 +220,9 @@ function hud(){
   $('foe').textContent=msg||(m?`${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
   slots.forEach((c,i)=>{const b=$('s'+i);b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
-  const book=[...SPECIAL,...COMMON].map(n=>me.cards.includes(n)?`<div class="on ${SPECIAL.includes(n)?'sp':''}">${n}</div>`:'<div>?</div>').join('');
+  const cell=n=>me.cards.includes(n)?`<div class="on ${SPECIAL.includes(n)?'sp':''}">${n}</div>`:'<div>?</div>';
+  const all=[...SPECIAL,...COMMON],bn=bonus();
+  const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>แพสซีฟ (ได้ผลเอง): โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
   if($('book').innerHTML!==book)$('book').innerHTML=book;
   save();
 }
