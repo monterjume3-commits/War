@@ -897,6 +897,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .fil{display:flex;gap:3px;margin-bottom:6px}#stats .fil button{flex:1;padding:4px 0}#stats .fil button:first-child{flex:2;font-size:.7rem}
 .bag{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;align-content:start}.bag>span{aspect-ratio:1;border:1px solid #2c424d;border-radius:8px;background:#0006}
 #stats .act button{flex:1}
+#stats nav{z-index:5}
+@media(max-height:520px) and (min-width:620px){
+#stats section.wide{max-height:96vh}
+.doll{grid-template-columns:46px 1fr 46px;padding:5px;gap:5px}.doll>div{gap:4px}.doll figure img{height:125px}
+.eqs small{display:none}
+.tot{grid-template-columns:repeat(4,1fr);margin:5px 0;font-size:.68rem}.tot span{padding:3px 4px}
+.bag{grid-template-columns:repeat(6,1fr)}
+.eqinfo{padding:5px 8px}.eqinfo dl{margin:3px 0}
+}
 </style>`);
 const skillClick=$('book').onclick;
 $('book').onclick=e=>{
