@@ -58,6 +58,16 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #card img{height:min(60vh,220px);border-radius:8px}
 #card section{background:var(--card);border-radius:10px;padding:12px;max-width:260px}
 </style>
+<style>
+#view #s0,#view #s1,#view #s2,#view #s3{--c:#8aa0a8;width:46px;height:68px;border:2px solid var(--c);border-radius:9px;background-color:#102a36;box-shadow:0 0 8px var(--c),inset 0 0 0 1px #fff8;opacity:1!important;font-size:.65rem;color:#fff}
+#view #s0,#view #s1{bottom:86px}#view #s2,#view #s3{bottom:162px}
+#view #s1,#view #s3{right:66px}
+#view button[data-t=atk]{--c:#ff5a4f}#view button[data-t=heal]{--c:#4fe08a}#view button[data-t=guard]{--c:#4fc3ff}#view button[data-t=sp]{--c:#ffd24a}
+#view button[data-i]::before{content:attr(data-i);position:absolute;top:-7px;left:-7px;width:20px;height:20px;border-radius:50%;background:var(--c);color:#10202a;font:700 12px/20px system-ui;z-index:1}
+#view button[data-t]::after{content:'';position:absolute;inset:0;border-radius:7px;background:conic-gradient(#000b var(--cd,0%),#0000 0)}
+#view.hurt::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 60px #f00;pointer-events:none}
+#card button{margin:3px}
+</style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
@@ -236,7 +246,20 @@ function init3d(){
 function size(){const v=$('view');if(!v.clientWidth)return;R.setSize(v.clientWidth,v.clientHeight);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
 const gap=m=>Math.hypot(m.x-me.x,m.y-me.y);
 const nearest=range=>mobs.filter(m=>gap(m)<range).sort((a,b)=>gap(a)-gap(b))[0];
-function hit(m,d){
+function fx(x,z,color,up){
+  const sc=scene,g=new THREE.SphereGeometry(.07,6,4),mt=new THREE.MeshBasicMaterial({color,transparent:true});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.25,.34,24),mt);ring.rotation.x=-Math.PI/2;ring.position.set(x,.08,z);sc.add(ring);
+  const ps=Array.from({length:14},(_,i)=>{const p=new THREE.Mesh(g,mt),a=i/14*6.283;p.position.set(x,.6,z);sc.add(p);return [p,Math.cos(a)*(up?.6:2),up?1+Math.random()*1.5:Math.random()*2,Math.sin(a)*(up?.6:2)]});
+  const t0=performance.now();let last=t0;
+  (function step(t){
+    const k=Math.max(0,(t-t0)/500),dt=Math.max(0,t-last)/1000;last=t;
+    ps.forEach(([p,vx,vy,vz])=>{p.position.x+=vx*dt;p.position.y+=vy*dt;p.position.z+=vz*dt});
+    ring.scale.setScalar(1+k*3);mt.opacity=Math.max(0,1-k);
+    if(k<1)requestAnimationFrame(step);else{ps.forEach(([p])=>sc.remove(p));sc.remove(ring);g.dispose();ring.geometry.dispose();mt.dispose()}
+  })(t0);
+}
+function hurt(){fx(me.x,me.y,0xff3030);$('view').classList.add('hurt');setTimeout(()=>$('view').classList.remove('hurt'),180)}
+function hit(m,d){fx(m.x,m.y,0xffb02e);
   m.hp-=d;pop(m,d);hero.rotation.y=Math.atan2(m.x-me.x,m.y-me.y);
   if(m.hp>0)return;
   say(`ชนะ ${m.name} ได้ EXP ${m.xp}`);me.xp+=m.xp;
@@ -248,6 +271,7 @@ function hit(m,d){
   fill();
 }
 function fill(){
+  (me.deck||[]).forEach((c,i)=>{if(c&&me.cards.includes(c)){slots.forEach((s,j)=>{if(s===c&&j!==i)slots[j]=null});slots[i]=c}});
   const left=me.cards.filter(c=>!passive(c)&&!slots.includes(c));
   slots.forEach((s,i)=>{if(!s&&left.length)slots[i]=left.splice(rnd(left.length),1)[0]});
 }
@@ -256,11 +280,11 @@ function skill(i){
   const c=slots[i];if(!c||cds[i]>0)return;
   const [n,d,h,b]=info(c),m=nearest(3);
   if(d&&!m&&!h){say('ไม่มีเป้าหมายใกล้ ๆ');return hud()}
-  me.hp=Math.min(max(),me.hp+h);hurtShield+=b;say(n);
+  if(h)fx(me.x,me.y,0x4fe08a,true);if(b)fx(me.x,me.y,0x4fc3ff,true);if(SPECIAL.includes(c))fx(me.x,me.y,0xffd24a,true);me.hp=Math.min(max(),me.hp+h);hurtShield+=b;say(n);
   cds[i]=SPECIAL.includes(c)?15:3;
   if(m&&d)hit(m,d+bonus().atk);
   const left=me.cards.filter(x=>!passive(x)&&!slots.includes(x));
-  if(left.length&&!SPECIAL.includes(c))slots[i]=pick(left);
+  if(left.length&&!SPECIAL.includes(c)&&!(me.deck&&me.deck[i]))slots[i]=pick(left);
   hud();
 }
 function walk(dx,dy){
@@ -289,7 +313,7 @@ function loop(t){
     if(d<4)m.g.rotation.y=Math.atan2(me.x-m.x,me.y-m.y);
     if(d<4&&d>.9&&dist(m.x,m.y)>2){m.x+=(me.x-m.x)/d*1.6*dt;m.y+=(me.y-m.y)/d*1.6*dt;m.g.position.x=m.x;m.g.position.z=m.y}
     if(d<1.2&&m.cd<=0&&!jumpT){
-      m.cd=1.2;if(u.mx){play3(m.g,'1H_Melee_Attack_Chop');u.hold=.7}const raw=Math.max(1,m.atk-bonus().def),a=Math.max(0,raw-hurtShield);hurtShield=Math.max(0,hurtShield-raw);me.hp-=a;
+      m.cd=1.2;if(u.mx){play3(m.g,'1H_Melee_Attack_Chop');u.hold=.7}const raw=Math.max(1,m.atk-bonus().def),a=Math.max(0,raw-hurtShield);hurtShield=Math.max(0,hurtShield-raw);me.hp-=a;if(a)hurt();
       if(me.hp<=0){say('คุณแพ้ กลับเมือง');me.hp=max();me.x=me.y=C;break}
     }
   }
@@ -308,7 +332,10 @@ function hud(){
   $('foe').textContent=msg||(m?`${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
   slots.forEach((c,i)=>{const b=$('s'+i);const im=c&&window.CARD_IMG&&CARD_IMG[c];
     b.style.backgroundImage=im?`url(${im})`:'';b.style.opacity=cds[i]>0?.55:1;
-    b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
+    b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':'';
+    if(c){const v=info(c),sp=SPECIAL.includes(c),t=sp?'sp':c.startsWith('♥ ')||c.startsWith('ถ้วย ')?'heal':c.startsWith('ไม้เท้า ')||c.startsWith('♠ ')||c.startsWith('♣ ')||v[1]?'atk':'guard';
+      b.dataset.t=t;b.dataset.i={sp:'★',heal:'✚',guard:'◆',atk:'⚔'}[t];b.style.setProperty('--cd',Math.max(0,cds[i])/(sp?15:3)*100+'%')}
+    else{delete b.dataset.t;delete b.dataset.i}});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
   if($('bookbox').hidden){save();return}
   const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
@@ -356,10 +383,20 @@ function about(c){
 $('book').onclick=e=>{
   const el=e.target.closest('[data-c]');if(!el)return;
   const c=el.dataset.c,im=window.CARD_IMG&&CARD_IMG[c];
-  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><p>${about(c)}</p><button>ปิด</button></section>`;
-  $('card').hidden=false;
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><p>${about(c)}</p>${passive(c)?'':[0,1,2,3].map(i=>`<button data-s="${i}">${me.deck&&me.deck[i]===c?'ถอดจาก':'ใส่'}ช่อง ${i+1}</button>`).join('')}<button>ปิด</button></section>`;
+  $('card').dataset.c=c;$('card').hidden=false;
 };
-$('card').onclick=e=>{if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true};
+$('card').onclick=e=>{
+  const n=e.target.dataset.s,c=$('card').dataset.c;
+  if(n!==undefined){
+    const i=+n,d=me.deck||[null,null,null,null],off=d[i]===c;
+    d.forEach((x,j)=>{if(x===c)d[j]=null});
+    slots.forEach((x,j)=>{if(x===c)slots[j]=null});
+    if(!off){d[i]=c;slots[i]=c;cds[i]=Math.max(cds[i],SPECIAL.includes(c)?15:3)}
+    me.deck=d;fill();save();hud();
+  }
+  if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true;
+};
 $('close').onclick=()=>$('bookbox').hidden=true;
 let armed=false;
 $('reset').onclick=()=>{
