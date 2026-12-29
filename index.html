@@ -406,9 +406,7 @@ function hud(){
     else{delete b.dataset.t;delete b.dataset.i}});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
   if($('bookbox').hidden){save();return}
-  const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}${starTag(n)}</div>`:'<div>?</div>';
-  const all=[...SPECIAL,...COMMON],bn=bonus();
-  const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>โบนัสจากสเตตัสและอุปกรณ์: โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
+  const book=drawBook();
   if($('book').innerHTML!==book)$('book').innerHTML=book;
   save();
 }
@@ -708,6 +706,50 @@ const taps={};
 $('view').addEventListener('pointerdown',e=>{if(e.target.tagName=='CANVAS')taps[e.pointerId]=[e.clientX,e.clientY,performance.now()]});
 $('view').addEventListener('pointerup',e=>{const t=taps[e.pointerId];delete taps[e.pointerId];
   if(t&&!paused()&&performance.now()-t[2]<300&&Math.hypot(e.clientX-t[0],e.clientY-t[1])<14)attack()});
+// สมุดสะสมแบบใหม่: ดูอย่างเดียว (จัดสกิลอยู่ในเมนู)
+document.head.insertAdjacentHTML('beforeend',`<style>
+#bookbox{background:radial-gradient(circle at 50% 0,#1d4050,#08151c 75%);color:#fff;padding:0 calc(12px + env(safe-area-inset-right,0px)) 16px calc(12px + env(safe-area-inset-left,0px))}
+#bookhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:8px 0;background:#102a36f2;border-bottom:2px solid #e0b64a}
+#bookhead b{font-size:1.1rem;color:#ffd978}#bookhead span{flex:1;font-size:.8rem;opacity:.8}
+#bookbox button,#card button{background:#21485a;color:#fff;border:1px solid #6f97a8;border-radius:8px;padding:5px 14px}
+#bookbox #book{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+#bookbox #book h3{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:.9rem}
+#bookbox #book h3::after{content:'';flex:1;height:1px;background:currentColor;opacity:.4}
+#bookbox #book .slot{position:relative;min-width:0;min-height:0;padding:0;border-width:2px;border-style:solid;border-radius:8px;overflow:hidden;background:#0d222c;aspect-ratio:4/7}
+#bookbox #book .slot::before{position:absolute;top:2px;left:2px;z-index:1;padding:0 3px;border-radius:5px;background:#000b;font-size:9px;line-height:15px}
+#bookbox #book .slot img{width:100%;height:100%;object-fit:cover;border-radius:0}
+#bookbox #book .slot i{position:absolute;right:2px;bottom:2px;padding:0 5px;border-radius:5px;background:#e0b64a;color:#2a1c00;font:800 11px/16px system-ui}
+#bookbox #book .no{display:flex;align-items:center;justify-content:center;border-color:#ffffff1f;background:repeating-linear-gradient(45deg,#ffffff0a 0 6px,transparent 6px 12px);color:#ffffff55;font-size:1.2rem}
+#card{gap:20px}
+#card img{height:min(78vh,300px);border:3px solid var(--r);box-shadow:0 0 24px var(--r)}
+#card section{width:min(320px,52vw);max-width:none;max-height:90vh;overflow:auto;background:linear-gradient(#16323f,#0b1d26);color:#fff;border:2px solid #e0b64a;border-radius:14px;padding:12px 16px}
+#card h3{margin:0 0 4px;color:#ffd978}
+#card .chip{display:inline-block;margin-right:6px;padding:0 10px;border:1px solid var(--r);border-radius:99px;color:var(--r);font-size:.75rem}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:.85rem}
+#card dt{opacity:.65}#card dd{margin:0;text-align:right;font-weight:700}
+#card small{display:block;opacity:.6;margin-bottom:8px}
+#card button{width:100%;margin:0}
+</style>`);
+const bookHead=document.createElement('div');bookHead.id='bookhead';
+bookHead.innerHTML='<b>สมุดสะสม</b><span></span>';bookHead.append($('close'));$('bookbox').prepend(bookHead);
+function drawBook(){
+  const owned=new Set(me.cards),all=Object.keys(NEW);
+  bookHead.querySelector('span').textContent=`สะสมแล้ว ${all.filter(c=>owned.has(c)).length}/${all.length}`;
+  return [2,1,0].map(i=>{const list=all.filter(c=>NEW[c].i===i);
+    return `<h3 style="color:${RA[i].c}">${RA[i].n} ${list.filter(c=>owned.has(c)).length}/${list.length}</h3>`+
+      list.map(c=>owned.has(c)?`<div class="slot" data-c="${c}">${CARD_IMG[c]?`<img src="${CARD_IMG[c]}" alt="${c}">`:c}${star(c)>1?`<i>★${star(c)}</i>`:''}</div>`:'<div class="slot no">?</div>').join('')}).join('');
+}
+$('book').onclick=e=>{
+  const el=e.target.closest('[data-c]');if(!el)return;
+  const c=el.dataset.c,k=NEW[c],r=RA[k.i],p=power(c),n=star(c),im=CARD_IMG[c];
+  const rows=[['ธาตุ',`${EL[k.e][1]} ${k.e} · ${EL[k.e][2]}`],['ประเภท',`${TY[k.t]} ${k.t}`],
+    k.t=='โจมตี'?['ดาเมจ',p]:k.t=='ป้องกัน'?['โล่',p]:['พลังสัตว์อัญเชิญ',`${Math.round(p/2)} · ${8+k.i*6} วิ`],
+    ['มานา',r.mp],['คูลดาวน์',r.cd+' วิ']];
+  $('card').style.setProperty('--r',r.c);
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><span class="chip">${r.n}</span><span class="chip">★${n}</span><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>พลังโจมตี ${atkBase()} × ${r.pct}% × ${n} ดาว = ${p}</small><button>ปิด</button></section>`;
+  $('card').hidden=false;
+};
+$('card').onclick=e=>{if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true};
 if(me&&me.cards)play();
 </script>
 </body>
