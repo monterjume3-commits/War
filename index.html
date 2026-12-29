@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ศึกชิงไพ่หนึ่งเดียว</title>
+<style>
+:root{color-scheme:light;--bg:#e8eef0;--card:#fff;--ink:#14323a;--red:#b3264a;--gold:#f0c34e;--line:#9fb4ba}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10262d;--card:#1b3a43;--ink:#eaf3f4;--red:#ff7d97;--gold:#8a6a14;--line:#46656f}}
+body{margin:0 auto;max-width:480px;padding:12px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{font:700 1.5rem Georgia,serif;margin:0 0 8px}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:8px}
+button.on{border-color:var(--red);background:var(--gold)}
+button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#hand button{width:calc(25% - 5px);min-height:76px}
+#log{font-size:.9rem;border-top:1px solid var(--line);padding-top:6px}
+summary{padding:8px 0}
+</style>
+</head>
+<body>
+<h1>ศึกชิงไพ่หนึ่งเดียว</h1>
+<p>สะสมไพ่พิเศษให้ครบ 10 ใบก่อนใคร เลือกไพ่ในมือ 1 ใบต่อตา</p>
+<div id="players"></div>
+<p id="hint" role="status"></p>
+<div class="row" id="targets"></div>
+<div class="row" id="hand"></div>
+<div class="row"><button id="drop">ทิ้งไพ่ที่เลือก</button><button id="new">เริ่มเกมใหม่</button></div>
+<div id="log"></div>
+<details><summary>แฟ้มไพ่พิเศษ 48 ใบ</summary><div id="binder"></div></details>
+<script>
+const S=['♠','♥','♦','♣'],T=['ถ้วย','ดาบ','ไม้เท้า','เหรียญ'];
+const M='The Fool,The Magician,The High Priestess,The Empress,The Emperor,The Hierophant,The Lovers,The Chariot,Strength,The Hermit,Wheel of Fortune,Justice,The Hanged Man,Death,Temperance,The Devil,The Tower,The Star,The Moon,The Sun,Judgement,The World'.split(',');
+let P,pool,decks,used,sel,over,logs;
+const rnd=n=>Math.random()*n|0;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function make(kind){
+  const a=[];
+  if(kind=='p')S.forEach(s=>{for(let v=1;v<=10;v++)a.push({k:'p',s,v,n:s+(v==1?'A':v)})});
+  else T.forEach(s=>{for(let v=1;v<=11;v++)a.push({k:'t',s,v,n:s+' '+(v==1?'A':v==11?'Page':v)})});
+  return shuffle(a);
+}
+function draw(p,kind){
+  if(!decks[kind].length){decks[kind]=shuffle(used[kind]);used[kind]=[]}
+  p.hand.push(decks[kind].pop());
+}
+function start(){
+  pool=[...M,...T.flatMap(s=>['King','Queen','Knight'].map(r=>r+' '+s)),...S.flatMap(s=>['K','Q','J'].map(r=>r+s)),'Joker สี','Joker ดำ'];
+  shuffle(pool);
+  window.all=[...pool];
+  decks={p:make('p'),t:make('t')};used={p:[],t:[]};
+  P=['คุณ','บอตเหยี่ยว','บอตจิ้งจอก','บอตเต่า'].map(name=>({name,hp:30,hand:[],got:[]}));
+  P.forEach(p=>{for(let i=0;i<5;i++)draw(p,'p');draw(p,'t');draw(p,'t');p.got.push(pool.pop())});
+  sel=null;over=false;logs=[];render();
+}
+const say=m=>logs.unshift(m);
+function take(a,b){
+  if(!b.got.length)return say(b.name+' ไม่มีไพ่พิเศษให้ชิง');
+  const c=b.got.splice(rnd(b.got.length),1)[0];
+  a.got.push(c);say(a.name+' ได้ '+c+' จาก '+b.name);
+}
+function discard(p,i){
+  const c=p.hand.splice(i,1)[0];
+  used[c.k].push(c);draw(p,c.k);return c;
+}
+function play(a,i,b){
+  const c=discard(a,i);
+  say(a.name+' ใช้ '+c.n+(b?' ใส่ '+b.name:''));
+  if(c.k=='t'){
+    if(!pool.length)say('กองกลางไม่เหลือไพ่พิเศษแล้ว');
+    else if(Math.random()<c.v*.07){const g=pool.pop();a.got.push(g);say(a.name+' สำรวจเจอ '+g)}
+    else say('สำรวจไม่เจออะไร');
+  }else if(c.s=='♥'){a.hp=Math.min(30,a.hp+c.v)}
+  else if(c.s=='♠'){
+    const d=b.hand.findIndex(x=>x.s=='♦'&&x.v>=c.v);
+    if(d>=0){discard(b,d);say(b.name+' ใช้ ♦ ป้องกันได้')}else take(a,b);
+  }else if(c.s=='♣'){
+    b.hp-=c.v;
+    if(b.hp<=0){say(b.name+' พลังหมด');take(a,b);b.hp=30}
+  }
+  if(a.got.length>=10){over=true;say('🏆 '+a.name+' ชนะ')}
+}
+function bot(p){
+  const foe=P.filter(x=>x!==p).sort((x,y)=>y.got.length-x.got.length)[0];
+  const h=p.hand,find=f=>h.findIndex(f);
+  let i=-1;
+  if(p.hp<15)i=find(c=>c.s=='♥');
+  if(i<0&&foe.got.length>2)i=find(c=>c.s=='♠'&&c.v>5);
+  if(i<0&&pool.length)i=find(c=>c.k=='t');
+  if(i<0)i=find(c=>c.s=='♣'||c.s=='♠');
+  if(i<0){const c=discard(p,0);return say(p.name+' ทิ้ง '+c.n)}
+  play(p,i,h[i].s=='♠'||h[i].s=='♣'?foe:null);
+}
+function bots(){for(const p of P.slice(1))if(!over)bot(p);sel=null;render()}
+function human(t){logs=[];play(P[0],sel,t);bots()}
+function btn(box,text,fn,on){
+  const b=document.createElement('button');
+  b.textContent=text;b.onclick=fn;if(on)b.className='on';
+  b.disabled=over;box.append(b);
+}
+function render(){
+  const $=id=>document.getElementById(id);
+  $('players').innerHTML=P.map(p=>`<div><b>${p.name}</b> พลัง ${p.hp} ไพ่พิเศษ ${p.got.length}/10</div>`).join('');
+  $('hand').innerHTML='';$('targets').innerHTML='';
+  P[0].hand.forEach((c,i)=>btn($('hand'),c.n,()=>{sel=i;render()},sel===i));
+  const c=sel===null?null:P[0].hand[sel];
+  let hint='แตะเลือกไพ่ 1 ใบ';
+  if(c){
+    if(c.k=='t'){hint=`สำรวจกองกลาง โอกาสเจอ ${c.v*7}%`;btn($('targets'),'ออกสำรวจ',()=>human())}
+    else if(c.s=='♥'){hint='ฟื้นพลัง '+c.v;btn($('targets'),'ฟื้นพลัง',()=>human())}
+    else if(c.s=='♦'){hint='♦ ป้องกันการขโมยเองเมื่อถืออยู่ในมือ'}
+    else{hint=c.s=='♠'?'ขโมยไพ่จากใคร':`โจมตี ${c.v} ใส่ใคร`;P.slice(1).forEach(p=>btn($('targets'),p.name,()=>human(p)))}
+  }
+  $('hint').textContent=over?'จบเกมแล้ว':hint;
+  $('drop').disabled=over||!c;
+  $('log').innerHTML=logs.map(l=>`<div>${l}</div>`).join('');
+  $('binder').innerHTML=all.map(n=>{const o=P.find(p=>p.got.includes(n));return `<div>${n}: ${o?o.name:'ยังอยู่กองกลาง'}</div>`}).join('');
+}
+document.getElementById('new').onclick=start;
+document.getElementById('drop').onclick=()=>{logs=[];say('คุณทิ้ง '+discard(P[0],sel).n);bots()};
+start();
+</script>
+</body>
+</html>
