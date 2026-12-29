@@ -74,11 +74,15 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #log{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#0b2230b0;border-radius:10px;padding:6px 14px;text-align:center;white-space:nowrap}
 #log:empty,#log.off{display:none}
 </style>
+<link rel="manifest" href="manifest.json">
+<style>
+#game #view button[data-t=atk]{--c:#ff5a4f}#game #view button[data-t=heal]{--c:#4fe08a}#game #view button[data-t=guard]{--c:#4fc3ff}#game #view button[data-t=sp]{--c:#ffd24a}
+</style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
-<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="full">เต็มจอ</button><button id="logbtn">ข้อความ</button><button id="open">สมุดการ์ด</button></div>
+<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="card" hidden></div>
 <div id="turn">หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น<br>(เปิดหมุนหน้าจออัตโนมัติ)</div>
@@ -102,7 +106,7 @@ const BOSS=[['ราชาสไลม์',54,40,0],['มังกรป่า',
 let me=null,mobs=[],chests=[],logs=[],gen=0;
 try{me=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
-const say=m=>logs.unshift(m),max=()=>40+me.lv*10+bonus().hp;
+const say=m=>{logs.unshift(m);clearTimeout(say.t);say.t=setTimeout(()=>{logs.length=0},2500)},max=()=>40+me.lv*10+bonus().hp;
 const dist=(x,y)=>Math.max(Math.abs(x-C),Math.abs(y-C)),zone=(x,y)=>dist(x,y)<18?0:dist(x,y)<30?1:2;
 const rock=(x,y)=>dist(x,y)>2&&(x*7+y*13+x*y)%11==0&&!BOSS.some(b=>b[1]==x&&b[2]==y);
 function free(){
@@ -178,6 +182,7 @@ function loadExtra(){
           box.expandByPoint(v.applyMatrix4(o.matrixWorld));
         }
       });
+      if(k=='bat')g.scene.traverse(o=>{if(o.isMesh)o.material=new THREE.MeshLambertMaterial({color:0x8a5bc4,emissive:0x2a1544,skinning:!!o.isSkinnedMesh})});
       g.h=box.max.y-box.min.y;g.low=box.min.y;lib[k]=g;done();
     },undefined,done);
   })));
@@ -244,10 +249,10 @@ function init3d(){
   const tiles=[[],[],[]],rocks=[[],[],[]];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){tiles[zone(x,y)].push([x,y]);if(rock(x,y))rocks[zone(x,y)].push([x,y])}
   [0x8fca7a,0x3f7a55,0x8d8a9c].forEach((c,i)=>many(box(1,.2,1),c,tiles[i],-.1));
-  inst(lib.dtree?'dtree':'tree',rocks[0],2.6);inst(lib.dpine?'dpine':'pine',rocks[1],3);inst(lib.drock?'drock':'rock',rocks[2],1);
+  inst('tree',rocks[0],2.6);inst('pine',rocks[1],3);inst('rock',rocks[2],1);
   const bush=[],grass=[];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&zone(x,y)<2&&dist(x,y)>3){const k=(x*31+y*17)%23;if(k==0)bush.push([x+.25,y+.2]);else if(k<4)grass.push([x-.2,y+.3])}
-  inst('dbush',bush,.45);inst('dgrass',grass,.25);
+  inst('dgrass',grass,.25);
   const deco=[[],[]];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&(x*13+y*29)%9==0)deco[(x+y)%2].push([x+.3,y-.25]);
   many(ball(.07),0xfff1a0,deco[0],.06);many(ball(.07),0xff8fb3,deco[1],.06);
@@ -437,12 +442,11 @@ $('reset').onclick=()=>{
   try{localStorage.removeItem(KEY)}catch(e){}
   armed=false;$('reset').textContent='ลบตัวละคร';me=null;hero=null;$('bookbox').hidden=true;$('game').hidden=true;$('create').hidden=false;
 };
-$('full').onclick=()=>{
-  if(document.fullscreenElement)return document.exitFullscreen();
-  const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
-  if(p)p.then(()=>screen.orientation.lock('landscape')).catch(()=>{});
-};
-$('logbtn').onclick=()=>$('log').classList.toggle('off');
+function goFull(){
+  if(document.fullscreenElement||!document.documentElement.requestFullscreen)return;
+  document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+}
+document.addEventListener('pointerup',goFull);
 if(me&&!me.big){me.x+=20;me.y+=20;me.big=1;save()}
 if(me&&me.cards)play();
 </script>
