@@ -330,7 +330,7 @@ function hit(m,d){fx(m.x,m.y,0xffb02e);
   if(m.hp>0)return;
   say(`ชนะ ${m.name} Lv.${m.lv} ได้ EXP ${m.xp}`);me.xp+=m.xp;drop(m);me.money=(me.money||0)+m.xp*(m.boss?5:2);
   while(me.xp>=me.lv*30){me.xp-=me.lv*30;me.lv++;me.pts=(me.pts||0)+3;me.hp=max();say('เลเวลอัป '+me.lv)}
-  if(m.boss)gain(true);else if(Math.random()<.6)gain(Math.random()<.05);
+  if(m.boss)gain(true);else if(Math.random()<.3)gain(Math.random()<.02);
   die(m.g);mobs.splice(mobs.indexOf(m),1);
   if(m.boss){const b=BOSS[m.z],g=gen;setTimeout(()=>{if(me&&g===gen){const n={name:b[0],x:b[1],y:b[2],z:b[3],boss:true};mobs.push(n);model(n)}},60000)}
   else{spawn();model(mobs[mobs.length-1])}
@@ -609,21 +609,22 @@ const SUIT={'♠':'ลม','♥':'น้ำ','♦':'ดิน','♣':'พิษ'
 document.head.insertAdjacentHTML('beforeend','<style>'+Object.entries(NEW).map(([c,k])=>{
   const a=`#book div[data-c="${c}"]`,b=`#stats button[data-k="card:${c}"]`;
   return `${a},${b}{border:3px solid ${RA[k.i].c};box-shadow:0 0 ${k.i*5}px ${RA[k.i].c}}${a}::before,${b}::before{content:'${EL[k.e][1]}${TY[k.t]}';display:block}`}).join('')+'</style>');
-const star=c=>1+((me.dup||{})[c]||0);
+const star=c=>Math.min(5,1+((me.dup||{})[c]||0));
+const starMul=n=>1+.25*(n-1);
 const atkBase=()=>4+me.lv+bonus().atk;
-const power=c=>Math.round(atkBase()*RA[NEW[c].i].pct/100*star(c));
-const starTag=c=>me.dup&&me.dup[c]?` ★${1+me.dup[c]}`:'';
+const power=c=>Math.round(atkBase()*RA[NEW[c].i].pct/100*starMul(star(c)));
+const starTag=c=>me.dup&&me.dup[c]?` ★${star(c)}`:'';
 const oldInfo=info;
 info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(c):0,0,k.t=='ป้องกัน'?power(c):0]:oldInfo(c)};
 const oldAbout=about;
 about=c=>{const k=NEW[c];if(!k)return oldAbout(c);const p=power(c),n=star(c);
-  return `${RA[k.i].n} · ★${n}<br>พลังโจมตี ${atkBase()} × ${RA[k.i].pct}% × ${n} ดาว = ${p}<br>ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
+  return `${RA[k.i].n} · ★${n}<br>พลังโจมตี ${atkBase()} × ${RA[k.i].pct}% × ${starMul(n)} (★${n}) = ${p}<br>ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
 // เรทการ์ด [ตำนาน, แรร์] ที่เหลือเป็นคอมมอน (sp = บอส/หีบโชคดี/คราฟการ์ดพิเศษ)
-const RATE={normal:[.03,.20],special:[.50,.50]};
+const RATE={normal:[.01,.12],special:[.50,.50]};
 gain=function(sp){
   const [leg,rare]=RATE[sp?'special':'normal'],roll=Math.random(),i=roll<leg?2:roll<leg+rare?1:0;
   const c=pick(Object.keys(NEW).filter(c=>NEW[c].i==i));
-  if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`การ์ดซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${star(c)})`)}
+  if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`การ์ดซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${starMul(star(c))})`)}
   else{me.cards.push(c);say('ได้การ์ด: '+c)}
   if(i)reveal(c);
 };
@@ -700,7 +701,8 @@ model=function(m){
   oldModel(m);
   m.lv=m.boss?BOSS_LV[m.z]:1+m.z*5+rnd(5);
   const n=m.lv-1;
-  m.max=m.hp=Math.round(22*Math.pow(GROW.hp,n)*(m.boss?2.5:1));
+  // เลือดอย่างน้อย 15 เท่าของพลังโจมตีผู้เล่น กันตายในทีเดียว
+  m.max=m.hp=Math.round(Math.max(88*Math.pow(GROW.hp,n),atkBase()*15)*(m.boss?4:1));
   m.atk=Math.round(4*Math.pow(GROW.atk,n)*(m.boss?1.5:1));
   m.xp=Math.round(10*Math.pow(GROW.xp,n)*(m.boss?2.5:1));
   const t=lvTag(m.lv);t.position.y=m.boss?2.3:1.25;m.g.add(t);
@@ -749,7 +751,7 @@ $('book').onclick=e=>{
     k.t=='โจมตี'?['ดาเมจ',p]:k.t=='ป้องกัน'?['โล่',p]:['พลังสัตว์อัญเชิญ',`${Math.round(p/2)} · ${8+k.i*6} วิ`],
     ['มานา',r.mp],['คูลดาวน์',r.cd+' วิ']];
   $('card').style.setProperty('--r',r.c);
-  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><span class="chip">${r.n}</span><span class="chip">★${n}</span><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>พลังโจมตี ${atkBase()} × ${r.pct}% × ${n} ดาว = ${p}</small><small>เพิ่มดาว: ได้ใบนี้ซ้ำอีก 1 ใบ จะเป็น ★${n+1} (×${n+1}) · จากมอน บอส หีบ ซื้อ หรือคราฟการ์ด</small><button>ปิด</button></section>`;
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><span class="chip">${r.n}</span><span class="chip">★${n}</span><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>พลังโจมตี ${atkBase()} × ${r.pct}% × ${starMul(n)} (★${n}) = ${p}</small><small>${n<5?`เพิ่มดาว: ได้ใบนี้ซ้ำอีก 1 ใบ จะเป็น ★${n+1} (×${starMul(n+1)}) · จากมอน บอส หีบ ซื้อ หรือคราฟการ์ด`:'ดาวเต็มแล้ว (★5)'}</small><button>ปิด</button></section>`;
   $('card').hidden=false;
 };
 $('card').onclick=e=>{if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true};
