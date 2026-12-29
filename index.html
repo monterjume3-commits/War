@@ -42,6 +42,10 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #stick{background:#0b223066;border:2px solid #ffffff80}
 .dmg{position:absolute;color:#ffe066;font:800 22px system-ui;text-shadow:0 2px 3px #000;pointer-events:none;animation:up .7s forwards}
 @keyframes up{to{transform:translateY(-36px);opacity:0}}
+#view #s0,#view #s1,#view #s2,#view #s3{width:56px;height:84px;border-radius:7px;background-size:100% 100%;display:flex;align-items:flex-end;justify-content:center;padding:0;font-size:.7rem;text-shadow:0 1px 3px #000}
+#view #s0,#view #s1{bottom:84px}#view #s2,#view #s3{bottom:174px}
+#view #s0,#view #s2{right:12px}#view #s1,#view #s3{right:76px}
+#book div{padding:2px}#book img{width:100%;display:block;border-radius:4px}
 </style>
 </head>
 <body>
@@ -51,6 +55,7 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="turn">หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น<br>(เปิดหมุนหน้าจออัตโนมัติ)</div>
 </div>
+<script src="cards.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),rnd=n=>Math.random()*n|0,pick=a=>a[rnd(a.length)];
@@ -218,9 +223,11 @@ function hud(){
   $('hp').firstChild.style.width=Math.max(0,me.hp/max()*100)+'%';
   const m=nearest(4);
   $('foe').textContent=msg||(m?`${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
-  slots.forEach((c,i)=>{const b=$('s'+i);b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
+  slots.forEach((c,i)=>{const b=$('s'+i);const im=c&&window.CARD_IMG&&CARD_IMG[c];
+    b.style.backgroundImage=im?`url(${im})`:'';b.style.opacity=cds[i]>0?.55:1;
+    b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
-  const cell=n=>me.cards.includes(n)?`<div class="on ${SPECIAL.includes(n)?'sp':''}">${n}</div>`:'<div>?</div>';
+  const cell=n=>me.cards.includes(n)?`<div class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
   const all=[...SPECIAL,...COMMON],bn=bonus();
   const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>แพสซีฟ (ได้ผลเอง): โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
   if($('book').innerHTML!==book)$('book').innerHTML=book;
