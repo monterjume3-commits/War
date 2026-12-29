@@ -105,11 +105,22 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 </style><style>
 #game #view #atk{display:none}
 #game #view #s4{--c:#8aa0a8;width:40px;height:56px;border:2px solid var(--c);border-radius:9px;background-color:#102a36;background-size:100% 100%;box-shadow:0 0 8px var(--c);display:flex;align-items:flex-end;justify-content:center;padding:0;font-size:.6rem}
-</style></head>
+</style><style>
+#game #view #s0{left:auto;right:calc(8px + env(safe-area-inset-right,0px));bottom:148px}
+#game #view #s1{left:auto;right:calc(62px + env(safe-area-inset-right,0px));bottom:137px}
+#game #view #s2{left:auto;right:calc(107px + env(safe-area-inset-right,0px));bottom:107px}
+#game #view #s3{left:auto;right:calc(137px + env(safe-area-inset-right,0px));bottom:62px}
+#game #view #s4{left:auto;right:calc(148px + env(safe-area-inset-right,0px));bottom:8px}
+#game #view #s0,#game #view #s1,#game #view #s2,#game #view #s3,#game #view #s4{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center 30%;font-size:.6rem}
+#game #view button[data-t]::after{border-radius:50%}
+#game #view button[data-i]::before{top:-3px;left:-3px;width:13px;height:13px;line-height:13px;font-size:8px}
+#game #bars{bottom:8px}
+</style>
+</head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
-<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><button id="s4"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><div id="bars"><div class="bar" id="hpbar"><i></i><b></b></div><div class="bar" id="mpbar"><i></i><b></b></div></div><div id="info"></div><button id="menu">เมนู</button><button id="dash">พุ่ง</button><button id="open">สมุดการ์ด</button></div>
+<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><button id="s4"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><div id="bars"><div class="bar" id="hpbar"><i></i><b></b></div><div class="bar" id="mpbar"><i></i><b></b></div></div><div id="info"></div><button id="menu">เมนู</button><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="card" hidden></div>
 <div id="stats" hidden></div>
@@ -351,8 +362,11 @@ function skill(i){
   if(left.length&&!SPECIAL.includes(c)&&!(me.deck&&me.deck[i]))slots[i]=pick(left);
   hud();
 }
+function bump(x,y){
+  return !on('chariot')&&mobs.some(m=>{const d=Math.hypot(m.x-x,m.y-y);return d<(m.boss?1.1:.65)&&d<Math.hypot(m.x-me.x,m.y-me.y)});
+}
 function walk(dx,dy){
-  const free=(x,y)=>!blocked(Math.round(x),Math.round(y));
+  const free=(x,y)=>!blocked(Math.round(x),Math.round(y))&&!bump(x,y);
   if(free(me.x+dx,me.y))me.x+=dx;
   if(free(me.x,me.y+dy))me.y+=dy;
 }
@@ -420,7 +434,7 @@ $('go').onclick=()=>{
   logs=[];say('ได้การ์ดเริ่มต้น: '+me.cards[0]);play();
 };
 const press=(id,fn)=>$(id).onpointerdown=e=>{e.preventDefault();fn()};
-press('atk',attack);press('jump',()=>{if(!jumpT)jumpT=.5});
+press('atk',attack);
 [0,1,2,3,4].forEach(i=>press('s'+i,()=>skill(i)));
 const stick=$('stick'),knob=stick.firstElementChild;
 const steer=e=>{
@@ -507,7 +521,6 @@ $('stats').onclick=e=>{
   else if(me.pts>0){me.pts--;me.st[k]++;if(k==='vit')me.hp+=8;if(k==='ene')me.mp+=10}
   save();hud();showStats();
 };
-press('dash',()=>{if(!me||!hero||dashCd>0)return;dashCd=1.5;const a=hero.rotation.y;for(let i=0;i<8;i++)walk(Math.sin(a)*.3,Math.cos(a)*.3);fx(me.x,me.y,0x4fc3ff)});
 const RECIPE=[
  {id:'sword1',n:'⚔ ดาบเหล็ก',slot:'weapon',atk:6,need:{'เศษเหล็ก':6,'เจลสไลม์':5}},
  {id:'sword2',n:'⚔ ดาบกระดูก',slot:'weapon',atk:14,need:{'กระดูก':12,'คริสตัลบอส':1}},
