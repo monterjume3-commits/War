@@ -94,11 +94,19 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #stats section{background:var(--card);border-radius:10px;padding:10px 16px;min-width:270px;max-height:92vh;overflow:auto}
 #stats p{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}#stats button{padding:3px 12px}
 </style>
-</head>
+<style>#game #view #s0{right:auto;bottom:8px;left:calc(50% - 120px);width:40px;height:56px}#game #view #s1{right:auto;bottom:8px;left:calc(50% - 70px);width:40px;height:56px}#game #view #s2{right:auto;bottom:8px;left:calc(50% - 20px);width:40px;height:56px}#game #view #s3{right:auto;bottom:8px;left:calc(50% - -30px);width:40px;height:56px}#game #view #s4{right:auto;bottom:8px;left:calc(50% - -80px);width:40px;height:56px}
+#bars{bottom:74px}#view button[data-i]::before{width:15px;height:15px;line-height:15px;font-size:9px}
+#stats section{background:linear-gradient(#16323f,#0b1d26);color:#fff;border:2px solid #e0b64a;border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto;padding:10px}
+#stats nav{display:flex;gap:6px;position:sticky;top:-10px;background:#16323f;padding:4px 0}#stats nav button{flex:1}
+#stats button{background:#21485a;color:#fff;border:1px solid #6f97a8;border-radius:8px;padding:5px 10px}
+#stats button.on{background:#e0b64a;color:#222;border-color:#fff}#stats button:disabled{opacity:.35}
+#stats p{background:#ffffff12;border-radius:8px;padding:6px 10px}
+#stats .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}#stats .grid button{padding:2px;font-size:.65rem}#stats .grid img{width:100%;display:block}
+</style></head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
-<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><div id="bars"><div class="bar" id="hpbar"><i></i><b></b></div><div class="bar" id="mpbar"><i></i><b></b></div></div><div id="info"></div><button id="menu">เมนู</button><button id="dash">พุ่ง</button><button id="open">สมุดการ์ด</button></div>
+<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><button id="s4"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><div id="bars"><div class="bar" id="hpbar"><i></i><b></b></div><div class="bar" id="mpbar"><i></i><b></b></div></div><div id="info"></div><button id="menu">เมนู</button><button id="dash">พุ่ง</button><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="card" hidden></div>
 <div id="stats" hidden></div>
@@ -116,7 +124,7 @@ const SPECIAL=[...'The Fool,The Magician,The High Priestess,The Empress,The Empe
 const COMMON=[...S.flatMap(s=>RANK.map(r=>s+' '+r)),...T.flatMap(s=>[...RANK,'Page'].map(r=>s+' '+r))];
 // แพสซีฟ: ทาโรต์ชุดใหญ่ (โจมตี), ♦ (ป้องกัน), เหรียญ (พลังชีวิต) ที่เหลือเป็นแอคทีฟ
 const passive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
-const bonus=()=>{const n=f=>me.cards.filter(f).length;const st=me.st||{};return {atk:2*(st.str||0)+2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:(st.def||0)+n(c=>c.startsWith('♦ ')),hp:8*(st.vit||0)+5*n(c=>c.startsWith('เหรียญ '))}};
+const bonus=()=>{const n=f=>me.cards.filter(f).length;const st=me.st||{},q=gear();return {atk:q.atk+2*(st.str||0)+2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:q.def+(st.def||0)+n(c=>c.startsWith('♦ ')),hp:q.hp+8*(st.vit||0)+5*n(c=>c.startsWith('เหรียญ '))}};
 const N=81,C=40,KEY='war-world';
 const MON=[['สไลม์','ค้างคาวยักษ์'],['โจรป่า','คนเถื่อน'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
 const BOSS=[['ราชาสไลม์',54,40,0],['มังกรป่า',40,14,1],['ราชันเงา',6,6,2]];
@@ -150,7 +158,7 @@ function info(c){
   const [n,d,h,b]={'♠':['ฟัน',p+2,0,0],'♣':['ทุบ',rnd(2)?p*2:0,0,0],'♥':['ฟื้น',0,p+4,0],'♦':['โล่',0,0,p+2],'ถ้วย':['น้ำทิพย์',0,p*2,0],'ดาบ':['ดาบคู่',p*2,0,0],'ไม้เท้า':['เพลิง',p+6,0,4],'เหรียญ':['เกราะทอง',p,0,p]}[s];
   return [c+' '+n,d,h,b];
 }
-let R,scene,cam,dyn,hero,yaw=0,joy={x:0,y:0},slots=[null,null,null,null],cds=[0,0,0,0],atkCd=0,jumpT=0,hurtShield=0,last=0,hudT=0,msg='';
+let R,scene,cam,dyn,hero,yaw=0,joy={x:0,y:0},slots=[null,null,null,null,null],cds=[0,0,0,0,0],atkCd=0,jumpT=0,hurtShield=0,last=0,hudT=0,msg='';
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=r=>new THREE.SphereGeometry(r,12,8),cone=(r,h,n)=>new THREE.ConeGeometry(r,h,n||10);
 function mesh(g,c,x,y,z,p){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
@@ -317,10 +325,10 @@ function hurt(){fx(me.x,me.y,0xff3030);$('view').classList.add('hurt');setTimeou
 function hit(m,d){fx(m.x,m.y,0xffb02e);
   m.hp-=d;pop(m,d);hero.rotation.y=Math.atan2(m.x-me.x,m.y-me.y);
   if(m.hp>0)return;
-  say(`ชนะ ${m.name} ได้ EXP ${m.xp}`);me.xp+=m.xp;me.money=(me.money||0)+m.xp*(m.boss?5:2);
+  say(`ชนะ ${m.name} ได้ EXP ${m.xp}`);me.xp+=m.xp;drop(m);me.money=(me.money||0)+m.xp*(m.boss?5:2);
   while(me.xp>=me.lv*30){me.xp-=me.lv*30;me.lv++;me.pts=(me.pts||0)+3;me.hp=max();say('เลเวลอัป '+me.lv)}
   if(m.boss)gain(true);else if(Math.random()<.6)gain(Math.random()<.05);
-  dyn.remove(m.g);mobs.splice(mobs.indexOf(m),1);
+  die(m.g);mobs.splice(mobs.indexOf(m),1);
   if(m.boss){const b=BOSS[m.z],g=gen;setTimeout(()=>{if(me&&g===gen){const n={name:b[0],x:b[1],y:b[2],z:b[3],boss:true};mobs.push(n);model(n)}},60000)}
   else{spawn();model(mobs[mobs.length-1])}
   fill();
@@ -374,7 +382,7 @@ function loop(t){
     }
   }
   const i=chests.findIndex(c=>gap(c)<.6);
-  if(i>=0){dyn.remove(chests[i].g);chests.splice(i,1);say('เปิดหีบสมบัติ +50 บาท');me.money=(me.money||0)+50;gain(Math.random()<.1);const n=free();chests.push(n);chestModel(n);fill();hud()}
+  if(i>=0){openChest(chests[i].g);chests.splice(i,1);say('เปิดหีบสมบัติ +50 บาท');me.money=(me.money||0)+50;gain(Math.random()<.1);const n=free();chests.push(n);chestModel(n);fill();hud()}
   if(gap({x:C,y:C})<1.5)me.hp=max();
   cam.position.set(me.x-Math.sin(yaw)*5,4,me.y-Math.cos(yaw)*5);cam.lookAt(me.x,.5,me.y);
   R.render(scene,cam);
@@ -402,7 +410,7 @@ function hud(){
   save();
 }
 function play(){
-  $('create').hidden=true;$('game').hidden=false;msg='';slots=[null,null,null,null];cds=[0,0,0,0];
+  $('create').hidden=true;$('game').hidden=false;msg='';slots=[null,null,null,null,null];cds=[0,0,0,0,0];
   $('foe').textContent='กำลังโหลดโมเดล...';
   ready.then(()=>{if(!me)return;setup();init3d();fill();hud()});
 }
@@ -413,7 +421,7 @@ $('go').onclick=()=>{
 };
 const press=(id,fn)=>$(id).onpointerdown=e=>{e.preventDefault();fn()};
 press('atk',attack);press('jump',()=>{if(!jumpT)jumpT=.5});
-[0,1,2,3].forEach(i=>press('s'+i,()=>skill(i)));
+[0,1,2,3,4].forEach(i=>press('s'+i,()=>skill(i)));
 const stick=$('stick'),knob=stick.firstElementChild;
 const steer=e=>{
   const r=stick.getBoundingClientRect();
@@ -440,13 +448,13 @@ function about(c){
 $('book').onclick=e=>{
   const el=e.target.closest('[data-c]');if(!el)return;
   const c=el.dataset.c,im=window.CARD_IMG&&CARD_IMG[c];
-  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><p>${about(c)}</p>${passive(c)?'':[0,1,2,3].map(i=>`<button data-s="${i}">${me.deck&&me.deck[i]===c?'ถอดจาก':'ใส่'}ช่อง ${i+1}</button>`).join('')}<button>ปิด</button></section>`;
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><p>${about(c)}</p>${passive(c)?'':[0,1,2,3,4].map(i=>`<button data-s="${i}">${me.deck&&me.deck[i]===c?'ถอดจาก':'ใส่'}ช่อง ${i+1}</button>`).join('')}<button>ปิด</button></section>`;
   $('card').dataset.c=c;$('card').hidden=false;
 };
 $('card').onclick=e=>{
   const n=e.target.dataset.s,c=$('card').dataset.c;
   if(n!==undefined){
-    const i=+n,d=me.deck||[null,null,null,null],off=d[i]===c;
+    const i=+n,d=me.deck||[null,null,null,null,null],off=d[i]===c;
     d.forEach((x,j)=>{if(x===c)d[j]=null});
     slots.forEach((x,j)=>{if(x===c)slots[j]=null});
     if(!off){d[i]=c;slots[i]=c;cds[i]=Math.max(cds[i],SPECIAL.includes(c)?15:3)}
@@ -500,6 +508,75 @@ $('stats').onclick=e=>{
   save();hud();showStats();
 };
 press('dash',()=>{if(!me||!hero||dashCd>0)return;dashCd=1.5;const a=hero.rotation.y;for(let i=0;i<8;i++)walk(Math.sin(a)*.3,Math.cos(a)*.3);fx(me.x,me.y,0x4fc3ff)});
+const RECIPE=[
+ {id:'sword1',n:'⚔ ดาบเหล็ก',slot:'weapon',atk:6,need:{'เศษเหล็ก':6,'เจลสไลม์':5}},
+ {id:'sword2',n:'⚔ ดาบกระดูก',slot:'weapon',atk:14,need:{'กระดูก':12,'คริสตัลบอส':1}},
+ {id:'armor1',n:'🛡 เกราะหนัง',slot:'armor',def:3,hp:20,need:{'เจลสไลม์':10}},
+ {id:'armor2',n:'🛡 เกราะอัศวิน',slot:'armor',def:8,hp:70,need:{'เศษเหล็ก':12,'คริสตัลบอส':1}},
+ {id:'card',n:'🃏 การ์ดใหม่',need:{'เจลสไลม์':8}},
+ {id:'rare',n:'★ การ์ดพิเศษ',need:{'คริสตัลบอส':2,'กระดูก':5}}];
+function gear(){const g={atk:0,def:0,hp:0};Object.values(me.equip||{}).forEach(id=>{const r=RECIPE.find(x=>x.id===id);if(r)for(const k in g)g[k]+=r[k]||0});return g}
+function drop(m){
+  const n=m.boss?'คริสตัลบอส':['เจลสไลม์','เศษเหล็ก','กระดูก'][m.z],q=m.boss?1:1+rnd(2);
+  me.mat=me.mat||{};me.mat[n]=(me.mat[n]||0)+q;say(`ได้ ${n} x${q}`);
+}
+fill=function(){
+  if(!me.deck||me.deck.length<5){
+    const d=(me.deck||[]).slice(0,5);while(d.length<5)d.push(null);
+    const left=me.cards.filter(c=>!passive(c)&&!d.includes(c));
+    me.deck=d.map(c=>c||(left.length?left.splice(rnd(left.length),1)[0]:null));
+  }
+  slots=me.deck.slice();
+};
+function tween(ms,fn,end){const t0=performance.now();(function f(t){const k=Math.min(1,Math.max(0,(t-t0)/ms));fn(k);if(k<1)requestAnimationFrame(f);else if(end)end()})(t0)}
+function die(g){tween(450,k=>{g.scale.setScalar(1-k);g.rotation.y+=.3;g.position.y=k},()=>g.parent&&g.parent.remove(g))}
+chestModel=function(c){
+  const g=c.g=new THREE.Group(),lid=new THREE.Group();
+  mesh(box(.6,.32,.4),0x7a4a1e,0,.16,0,g);
+  lid.position.set(0,.32,-.2);g.add(lid);g.userData.lid=lid;
+  const top=mesh(new THREE.CylinderGeometry(.2,.2,.6,12,1,false,0,Math.PI),0x95602a,0,0,.2,lid);top.rotation.z=Math.PI/2;
+  [-.22,.22].forEach(x=>{mesh(box(.07,.34,.42),0xf2c230,x,.16,0,g);mesh(box(.07,.21,.42),0xf2c230,x,.1,.2,lid)});
+  mesh(box(.1,.12,.04),0xffe27a,0,.27,.22,g);g.position.set(c.x,0,c.y);dyn.add(g);
+};
+function openChest(g){
+  fx(g.position.x,g.position.z,0xffd24a,true);
+  tween(900,k=>{g.userData.lid.rotation.x=-2*Math.min(1,k*2.5);g.position.y=Math.sin(Math.min(1,k*2.5)*Math.PI)*.25;if(k>.7)g.scale.setScalar((1-k)/.3)},()=>g.parent&&g.parent.remove(g));
+}
+let tab='stat',pickSlot=0;
+showStats=function(){
+  norm();fill();me.mat=me.mat||{};me.equip=me.equip||{};me.own=me.own||[];
+  const old=$('stats').firstElementChild,y=old&&!$('stats').hidden?old.scrollTop:0,bn=bonus();
+  const btn=(k,t,on,off)=>`<button data-k="${k}" class="${on?'on':''}" ${off?'disabled':''}>${t}</button>`;
+  const img=c=>window.CARD_IMG&&CARD_IMG[c]?`<img src="${CARD_IMG[c]}" alt="">`:'';
+  let h='';
+  if(tab==='stat')h=`<p>โจมตี +${bn.atk} · ป้องกัน +${bn.def} · เลือด ${max()} · มานา ${maxMp()}<br>แต้มเหลือ ${me.pts} · ฿${me.money}</p>`+
+    [['str','💪 พลังโจมตี'],['def','🛡 ป้องกัน'],['vit','❤ พลังชีวิต'],['ene','💧 มานา']].map(([k,n])=>`<p>${n}<b>${me.st[k]}</b>${btn('st:'+k,'＋',0,!me.pts)}</p>`).join('')+
+    `<p>${btn('buy','ซื้อการ์ด ฿150',0,me.money<150)}${btn('reset','รีสเตตัส ฿200',0,me.money<200)}</p>`;
+  if(tab==='deck')h=`<p>เลือกช่อง แล้วแตะการ์ด</p><div class="grid">${me.deck.map((c,i)=>btn('slot:'+i,c?img(c)+c:'ว่าง '+(i+1),i===pickSlot)).join('')}</div><hr><div class="grid">${me.cards.filter(c=>!passive(c)).map(c=>btn('card:'+c,img(c)+c,me.deck.includes(c))).join('')}</div>`;
+  if(tab==='craft')h=`<p>${['เจลสไลม์','เศษเหล็ก','กระดูก','คริสตัลบอส'].map(n=>`${n} ${me.mat[n]||0}`).join(' · ')}</p>`+
+    RECIPE.map(r=>{const have=r.slot&&me.own.includes(r.id),eq=r.slot&&me.equip[r.slot]===r.id,ok=Object.entries(r.need).every(([n,q])=>(me.mat[n]||0)>=q);
+      const info=r.slot?`โจมตี +${r.atk||0} ป้องกัน +${r.def||0} เลือด +${r.hp||0}`:'สุ่มได้ 1 ใบ';
+      return `<p><span><b>${r.n}</b><br><small>${info}<br>${Object.entries(r.need).map(([n,q])=>n+' '+q).join(', ')}</small></span>${have?btn('eq:'+r.id,eq?'ถอด':'สวมใส่',eq):btn('make:'+r.id,'คราฟ',0,!ok)}</p>`}).join('');
+  $('stats').innerHTML=`<section><nav>${[['stat','สเตตัส'],['deck','จัดสกิล'],['craft','คราฟ/อุปกรณ์']].map(([k,n])=>btn('tab:'+k,n,tab===k)).join('')}${btn('close','✕')}</nav>${h}</section>`;
+  $('stats').hidden=false;$('stats').firstElementChild.scrollTop=y;
+};
+$('menu').onclick=showStats;
+$('stats').onclick=e=>{
+  const el=e.target.closest('[data-k]');if(!el||el.disabled)return;
+  const [a,v]=el.dataset.k.split(':');
+  if(a==='close'){$('stats').hidden=true;return}
+  if(a==='tab')tab=v;
+  if(a==='st'&&me.pts>0){me.pts--;me.st[v]++;if(v==='vit')me.hp+=8;if(v==='ene')me.mp+=10}
+  if(a==='buy'&&me.money>=150){me.money-=150;gain(Math.random()<.05)}
+  if(a==='reset'&&me.money>=200){const u=Object.values(me.st).reduce((x,y)=>x+y,0);if(u){me.money-=200;me.pts+=u;me.st={str:0,def:0,vit:0,ene:0}}}
+  if(a==='slot')pickSlot=+v;
+  if(a==='card'){const old=me.deck[pickSlot],j=me.deck.indexOf(v);if(j>=0)me.deck[j]=old;me.deck[pickSlot]=v;cds=cds.map(c=>Math.max(c,3));pickSlot=(pickSlot+1)%5}
+  if(a==='make'){const r=RECIPE.find(x=>x.id===v);
+    if(Object.entries(r.need).every(([n,q])=>(me.mat[n]||0)>=q)){for(const n in r.need)me.mat[n]-=r.need[n];
+      if(r.slot){me.own.push(r.id);me.equip[r.slot]=r.id}else gain(r.id==='rare')}}
+  if(a==='eq'){const r=RECIPE.find(x=>x.id===v);me.equip[r.slot]=me.equip[r.slot]===v?null:v}
+  me.hp=Math.min(me.hp,max());me.mp=Math.min(me.mp,maxMp());fill();save();hud();showStats();
+};
 if(me&&me.cards)play();
 </script>
 </body>
