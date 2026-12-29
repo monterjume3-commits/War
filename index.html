@@ -115,6 +115,7 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #game #view button[data-t]::after{border-radius:50%}
 #game #view button[data-i]::before{top:-3px;left:-3px;width:13px;height:13px;line-height:13px;font-size:8px}
 #game #bars{bottom:8px}
+#game #view #atk{display:block;right:calc(22px + env(safe-area-inset-right,0px));bottom:22px;width:80px;height:80px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -1191,6 +1192,8 @@ $('view').addEventListener('pointerdown',e=>{if(e.target.tagName!=='CANVAS')retu
 addEventListener('pointermove',e=>{if(holdAt&&e.pointerId===holdAt[0]&&Math.hypot(e.clientX-holdAt[1],e.clientY-holdAt[2])>14)stopHold()});
 for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(holdAt&&e.pointerId===holdAt[0])stopHold()});
 setInterval(()=>{if(held&&!paused())attack()},60);
+$('atk').addEventListener('pointerdown',()=>held=true);
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('atk').addEventListener(ev,()=>held=false);
 document.head.insertAdjacentHTML('beforeend',`<style>
 .crit,.combo{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-50%);font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000;animation:rise .7s ease-out forwards}
 .crit{color:#ffd24a;font-size:2rem}.combo{color:#ff7a3d;font-size:1.5rem}
