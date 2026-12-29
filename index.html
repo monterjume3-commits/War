@@ -117,6 +117,7 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #game #bars{bottom:8px}
 #game #view #atk{display:block;right:calc(22px + env(safe-area-inset-right,0px));bottom:22px;width:80px;height:80px;font-size:.9rem}
 </style>
+<style>.list h5{grid-column:1/-1;margin:2px 0 0;font-size:.8rem}.smith header{flex-wrap:wrap}.smith .where{grid-column:1/-1;font-size:.65rem;opacity:.8}</style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
@@ -533,6 +534,7 @@ function gear(){const g={atk:0,def:0,hp:0};Object.values(me.equip||{}).forEach(i
 function drop(m){
   const n=m.boss?'คริสตัลบอส':['เจลสไลม์','เศษเหล็ก','กระดูก'][m.z],q=m.boss?1+rnd(2):1+rnd(3);
   me.mat=me.mat||{};me.mat[n]=(me.mat[n]||0)+q;say(`ได้ ${n} x${q}`);
+  if(m.boss){const k=BOSSMAT[m.z];me.mat[k]=(me.mat[k]||0)+1;say(`ได้ ${k} x1`)}
 }
 fill=function(){
   if(!me.deck||me.deck.length<5){
@@ -1063,6 +1065,14 @@ document.head.insertAdjacentHTML('beforeend','<style>html,body{background:#08151
 const OUT={sword1:'ดาบเหล็ก',sword2:'ดาบกระดูก',armor1:'เกราะหนังล่าสัตว์',armor2:'เกราะอัศวิน'};
 RECIPE.forEach(r=>{if(OUT[r.id]){r.out=OUT[r.id];delete r.slot}});
 for(const [out,need] of [['มีดสั้น',{'เศษเหล็ก':4}],['ดาบเหล็กกล้า',{'เศษเหล็ก':10}],['คทาจอมเวท',{'กระดูก':8,'คริสตัลบอส':1}],['คบเพลิง',{'เจลสไลม์':6}],['โล่ไม้',{'เจลสไลม์':6}],['โล่เหล็ก',{'เศษเหล็ก':10}],['หมวกอัศวิน',{'เศษเหล็ก':14}],['ยาแดง',{'เจลสไลม์':5}],['ยาน้ำเงิน',{'เจลสไลม์':5}],['คัมภีร์เวท',{'กระดูก':6}]])RECIPE.push({id:out,out,need});
+// ของตำนาน: ต้องใช้วัตถุดิบเฉพาะจากบอสแต่ละตัว
+const BOSSMAT=['แกนราชาสไลม์','เกล็ดมังกร','ผลึกเงา'];
+for(const [out,need] of [
+  ['ดาบเทพสุริยะ',{'แกนราชาสไลม์':3,'เกล็ดมังกร':3,'ผลึกเงา':3,'เศษเหล็ก':60,'คริสตัลบอส':8}],
+  ['เกราะเกล็ดมังกร',{'เกล็ดมังกร':6,'เศษเหล็ก':50,'คริสตัลบอส':6}],
+  ['สร้อยหัวใจมังกร',{'เกล็ดมังกร':4,'แกนราชาสไลม์':4,'เจลสไลม์':60,'คริสตัลบอส':6}],
+  ['แหวนราชันเงา',{'ผลึกเงา':6,'กระดูก':50,'คริสตัลบอส':6}]])RECIPE.push({id:out,n:out,out,need});
+const tierOf=r=>r.out?NEW[r.out].i:-1;
 function giveCard(c){
   if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`ของซ้ำ: ${c} เป็น ★${star(c)}`)}
   else{me.cards.push(c);say('ได้การ์ด: '+c)}
@@ -1073,8 +1083,8 @@ if(me&&me.cards&&me.own){
     if(Object.values(me.equip||{}).includes(id)){me.wear=me.wear||{};me.wear[slotOf(c)]=c}}
   delete me.own;delete me.equip;save();
 }
-let fsel='มีดสั้น',got=null;
-const MATS={'เจลสไลม์':'🟢','เศษเหล็ก':'⚙','กระดูก':'🦴','คริสตัลบอส':'💎'};
+let fsel='ดาบเทพสุริยะ',got=null;
+const MATS={'เจลสไลม์':'🟢','เศษเหล็ก':'⚙','กระดูก':'🦴','คริสตัลบอส':'💎','แกนราชาสไลม์':'👑','เกล็ดมังกร':'🐉','ผลึกเงา':'🔮'};
 const canMake=r=>Object.entries(r.need).every(([n,q])=>((me.mat||{})[n]||0)>=q);
 const rc=c=>RA[NEW[c].i].c, face=r=>r.out?`<img src="${CARD_IMG[r.out]}" alt="">`:`<span class="q">${r.id==='rare'?'★':'?'}</span>`;
 // บอกว่าการ์ดใบนี้ให้อะไร ที่ระดับดาว n
@@ -1091,14 +1101,13 @@ function forgeHTML(){
   const r=RECIPE.find(x=>x.id===fsel)||RECIPE[0],c=r.out,has=c&&me.cards.includes(c),mat=me.mat||{};
   const next=c?(has?Math.min(5,star(c)+1):1):0;
   const odds=r.id==='rare'?'ตำนาน 50% · แรร์ 50%':'ตำนาน 1% · แรร์ 12% · คอมมอน 87%';
-  const what=c?`<h4 style="color:${rc(c)}">${c}</h4><small style="color:${rc(c)}">${RA[NEW[c].i].n} · ${!has?'ยังไม่มี จะได้ใบใหม่':star(c)<5?`มีแล้ว ★${star(c)} จะขึ้นเป็น ★${next}`:'★5 เต็มแล้ว คราฟอีกไม่เพิ่ม'}</small>${gives(c,next)}`
+  const what=c?`<h4 style="color:${rc(c)}">${c}</h4><small style="color:${rc(c)}">${RA[NEW[c].i].n} · ${!has?'ยังไม่มี จะได้ใบใหม่':star(c)<5?`มีแล้ว ★${star(c)} จะขึ้นเป็น ★${next}`:'★5 เต็มแล้ว คราฟอีกไม่เพิ่ม'}</small>`
     :`<h4>${r.n}</h4><p class="desc">สุ่มได้การ์ดสกิลหรือของสวมใส่ 1 ใบ</p><small>${odds}</small>`;
   const need=Object.entries(r.need).map(([n,q])=>`<span class="${(mat[n]||0)>=q?'ok':'no'}">${MATS[n]} ${n} <b>${mat[n]||0}/${q}</b></span>`).join('');
   return `<header><b>⚒ เตาหลอม</b>${Object.entries(MATS).map(([n,i])=>`<span title="${n}">${i} ${mat[n]||0}</span>`).join('')}<button data-k="close" aria-label="ปิด">✕</button></header>
   <div class="forge"><div class="detail" style="--r:${c?rc(c):'#e0b64a'}">
-    <div class="info"><div class="big">${face(r)}</div><div>${what}</div></div>
-    <div class="need">${need}</div><button class="make" data-k="mk:${r.id}" ${canMake(r)&&!(has&&star(c)>=5)?'':'disabled'}>${has&&star(c)>=5?'ดาวเต็มแล้ว':canMake(r)?'⚒ ตีเหล็ก':'วัตถุดิบไม่พอ'}</button></div>
-  <div class="list">${RECIPE.map(x=>`<button data-k="fsel:${x.id}" class="it ${x===r?'sel':''} ${canMake(x)?'can':''}" style="--r:${x.out?rc(x.out):'#e0b64a'}">${face(x)}<small>${x.out||(x.id==='rare'?'สุ่มพิเศษ':'สุ่ม')}</small></button>`).join('')}</div></div>
+    <div class="info"><div class="big">${face(r)}</div><div>${what}</div><div class="need">${need}</div>${BOSSMAT.some(n=>r.need[n])?`<small class="where">${BOSSMAT.map((n,z)=>r.need[n]?`${n}: ${BOSS[z][0]} (ห่างเมือง ${dist(BOSS[z][1],BOSS[z][2])} ม.)`:'').filter(Boolean).join('<br>')}</small>`:''}<div style="grid-column:1/-1">${c?gives(c,next):''}</div></div><button class="make" data-k="mk:${r.id}" ${canMake(r)&&!(has&&star(c)>=5)?'':'disabled'}>${has&&star(c)>=5?'ดาวเต็มแล้ว':canMake(r)?'⚒ ตีเหล็ก':'วัตถุดิบไม่พอ'}</button></div>
+  <div class="list">${[2,1,0,-1].map(t=>`<h5 style="color:${t<0?'#e0b64a':RA[t].c}">${t<0?'สุ่ม':RA[t].n}</h5>`+RECIPE.filter(x=>tierOf(x)===t).map(x=>`<button data-k="fsel:${x.id}" class="it ${x===r?'sel':''} ${canMake(x)?'can':''}" style="--r:${x.out?rc(x.out):'#e0b64a'}">${face(x)}<small>${x.out||(x.id==='rare'?'สุ่มพิเศษ':'สุ่ม')}</small></button>`).join('')).join('')}</div></div>
   ${got?`<div class="got" style="--r:${rc(got.c)}"><div class="hammer">🔨</div><div class="loot"><b>${got.dup?'อัปดาว':'ได้ของใหม่'}</b><img src="${CARD_IMG[got.c]}" alt=""><h4>${got.c} ★${star(got.c)}</h4><small>${GEAR[got.c]?'อยู่ในกระเป๋า':'อยู่ในแท็บจัดสกิล'}</small><button data-k="fok:x">รับ</button></div></div>`:''}`;
 }
 const bagStats=showStats;
