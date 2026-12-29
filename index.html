@@ -102,6 +102,9 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #stats button.on{background:#e0b64a;color:#222;border-color:#fff}#stats button:disabled{opacity:.35}
 #stats p{background:#ffffff12;border-radius:8px;padding:6px 10px}
 #stats .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}#stats .grid button{padding:2px;font-size:.65rem}#stats .grid img{width:100%;display:block}
+</style><style>
+#game #view #atk{display:none}
+#game #view #s4{--c:#8aa0a8;width:40px;height:56px;border:2px solid var(--c);border-radius:9px;background-color:#102a36;background-size:100% 100%;box-shadow:0 0 8px var(--c);display:flex;align-items:flex-end;justify-content:center;padding:0;font-size:.6rem}
 </style></head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
@@ -577,6 +580,85 @@ $('stats').onclick=e=>{
   if(a==='eq'){const r=RECIPE.find(x=>x.id===v);me.equip[r.slot]=me.equip[r.slot]===v?null:v}
   me.hp=Math.min(me.hp,max());me.mp=Math.min(me.mp,maxMp());fill();save();hud();showStats();
 };
+const NEW={};
+const EL={'ไฟ':['#e2462f','🔥','เผาต่อเนื่อง'],'น้ำ':['#2a8fe0','💧','ฟื้นเลือด'],'ดิน':['#9a6a34','⛰','เพิ่มโล่'],'ลม':['#2fbf9b','🌀','โดนทุกตัวรอบ ๆ'],'พิษ':['#8a3fc0','☠','พิษกัดนาน']};
+const TY={'โจมตี':'⚔','ป้องกัน':'🛡','อัญเชิญ':'🐉'};
+const RA=[{n:'คอมมอน',c:'#b8c2c8',m:1,cd:3,mp:10},{n:'แรร์',c:'#3da5ff',m:1.8,cd:6,mp:18},{n:'ตำนาน',c:'#ffc933',m:3,cd:12,mp:30}];
+function art(e,t,i){
+  const r=RA[i],[col,ic]=EL[e];
+  const rays=i==2?Array.from({length:12},(_,k)=>`<path d="M60 78L52 -20H68Z" fill="#ffe9a0" opacity=".35" transform="rotate(${k*30} 60 78)"/>`).join(''):'';
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180" viewBox="0 0 120 180"><defs><radialGradient id="g"><stop stop-color="${col}"/><stop offset="1" stop-color="#101820"/></radialGradient></defs><rect width="120" height="180" rx="10" fill="url(#g)"/>${rays}<circle cx="60" cy="78" r="36" fill="#0006" stroke="${r.c}" stroke-width="${i+1}"/><text x="60" y="94" font-size="44" text-anchor="middle">${ic}</text><text x="60" y="32" font-size="22" text-anchor="middle">${TY[t]}</text><text x="60" y="140" font-size="18" fill="#fff" text-anchor="middle">${t}</text><text x="60" y="164" font-size="16" fill="${r.c}" text-anchor="middle">${'★'.repeat(i+1)}</text><rect x="3" y="3" width="114" height="174" rx="8" fill="none" stroke="${r.c}" stroke-width="${3+i*2}"/></svg>`;
+  return 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(svg)));
+}
+window.CARD_IMG=window.CARD_IMG||{};
+for(const e in EL)for(const t in TY)RA.forEach((r,i)=>{const c=`${e}-${t} ${r.n}`;NEW[c]={e,t,i};(i==2?SPECIAL:COMMON).push(c);CARD_IMG[c]=art(e,t,i)});
+const power=k=>Math.round((8+me.lv*2)*RA[k.i].m);
+const oldInfo=info;
+info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(k):0,0,k.t=='ป้องกัน'?power(k):0]:oldInfo(c)};
+const oldAbout=about;
+about=c=>{const k=NEW[c];if(!k)return oldAbout(c);const p=power(k);
+  return `${RA[k.i].n} · ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
+const oldGain=gain;
+gain=function(sp){
+  const roll=Math.random(),i=sp?(roll<.4?2:1):(roll<.8?0:1);
+  const left=Object.keys(NEW).filter(c=>NEW[c].i==i&&!me.cards.includes(c));
+  if(!left.length||Math.random()<.3)return oldGain(sp);
+  const c=pick(left);me.cards.push(c);say('ได้การ์ด: '+c);
+};
+let pets=[];
+const paused=()=>!me||!hero||!$('bookbox').hidden||!$('stats').hidden;
+function element(k,m,p){
+  const col=parseInt(EL[k.e][0].slice(1),16);fx(m.x,m.y,col);
+  if(k.e=='ไฟ'||k.e=='พิษ'){let n=k.e=='ไฟ'?3:6;const id=setInterval(()=>{if(paused())return;if(n--<=0||!mobs.includes(m))return clearInterval(id);fx(m.x,m.y,col,true);hit(m,Math.max(1,Math.round(p*(k.e=='ไฟ'?.2:.15))))},1000)}
+  if(k.e=='น้ำ')me.hp=Math.min(max(),me.hp+Math.round(p*.5));
+  if(k.e=='ดิน')hurtShield+=Math.round(p*.4);
+}
+const oldSkill=skill;
+skill=function(i){
+  const c=slots[i],k=NEW[c];if(!k)return oldSkill(i);
+  if(paused()||cds[i]>0)return;
+  const r=RA[k.i],p=power(k),col=parseInt(EL[k.e][0].slice(1),16);
+  if(me.mp<r.mp){say('มานาไม่พอ');return hud()}
+  if(k.t=='โจมตี'){
+    const list=k.e=='ลม'?mobs.filter(m=>gap(m)<3.5):[nearest(3.5)].filter(Boolean);
+    if(!list.length){say('ไม่มีเป้าหมายใกล้ ๆ');return hud()}
+    list.forEach(m=>{element(k,m,p);hit(m,p+bonus().atk)});
+  }else if(k.t=='ป้องกัน'){
+    hurtShield+=p;fx(me.x,me.y,col,true);
+    if(k.e=='น้ำ'||k.e=='ดิน')element(k,me,p);
+    else mobs.filter(m=>gap(m)<2.5).forEach(m=>{element(k,m,p);if(k.e=='ลม')hit(m,Math.round(p*.5))});
+  }else{
+    const key=['slime','bat','dragon'][k.i];let g;
+    if(lib[key]){const h=.5+k.i*.3;g=char(key,h);g.children[0].position.y=-lib[key].low*h/lib[key].h}
+    else{g=new THREE.Group();mesh(ball(.2+k.i*.08),col,0,.5,0,g)}
+    const ring=new THREE.Mesh(new THREE.RingGeometry(.35,.45,24),new THREE.MeshBasicMaterial({color:col}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;g.add(ring);
+    g.position.set(me.x+.7,0,me.y);dyn.add(g);pets.push({g,k,p:Math.round(p/2),t:8+k.i*6,cd:0});fx(me.x,me.y,col,true);
+  }
+  me.mp-=r.mp;cds[i]=r.cd;say(c);hud();
+};
+setInterval(()=>{
+  if(paused())return;
+  pets=pets.filter((q,n)=>{
+    if(q.g.parent!==dyn)return false;
+    q.t-=.1;q.cd-=.1;if(q.t<=0){die(q.g);return false}
+    const m=mobs.filter(x=>gap(x)<4)[0],tx=m?m.x:me.x+.8,tz=m?m.y:me.y+(n%3)*.5,pos=q.g.position;
+    pos.x+=(tx-pos.x)*.15;pos.z+=(tz-pos.z)*.15;q.g.rotation.y=Math.atan2(tx-pos.x,tz-pos.z);
+    if(q.g.userData.mx){play3(q.g,m?'1H_Melee_Attack_Chop':'Idle');q.g.userData.mx.update(.1)}
+    if(m&&q.cd<=0&&Math.hypot(m.x-pos.x,m.y-pos.z)<1.2){q.cd=1.2;element(q.k,m,q.p);hit(m,q.p)}
+    return true;
+  });
+},100);
+const oldHud=hud;
+hud=function(){
+  if(me&&!me.newcards){me.newcards=1;['ไฟ-โจมตี คอมมอน','ดิน-ป้องกัน คอมมอน','น้ำ-อัญเชิญ คอมมอน'].forEach(c=>{if(!me.cards.includes(c))me.cards.push(c)})}
+  oldHud();
+  slots.forEach((c,i)=>{const k=NEW[c];if(!k)return;const b=$('s'+i);
+    b.dataset.t={'โจมตี':'atk','ป้องกัน':'guard','อัญเชิญ':'sp'}[k.t];b.dataset.i=TY[k.t];b.style.setProperty('--cd',Math.max(0,cds[i])/RA[k.i].cd*100+'%')});
+};
+const taps={};
+$('view').addEventListener('pointerdown',e=>{if(e.target.tagName=='CANVAS')taps[e.pointerId]=[e.clientX,e.clientY,performance.now()]});
+$('view').addEventListener('pointerup',e=>{const t=taps[e.pointerId];delete taps[e.pointerId];
+  if(t&&!paused()&&performance.now()-t[2]<300&&Math.hypot(e.clientX-t[0],e.clientY-t[1])<14)attack()});
 if(me&&me.cards)play();
 </script>
 </body>
