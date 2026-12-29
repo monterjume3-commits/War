@@ -328,7 +328,7 @@ function hurt(){fx(me.x,me.y,0xff3030);$('view').classList.add('hurt');setTimeou
 function hit(m,d){fx(m.x,m.y,0xffb02e);
   m.hp-=d;pop(m,d);hero.rotation.y=Math.atan2(m.x-me.x,m.y-me.y);
   if(m.hp>0)return;
-  say(`ชนะ ${m.name} ได้ EXP ${m.xp}`);me.xp+=m.xp;drop(m);me.money=(me.money||0)+m.xp*(m.boss?5:2);
+  say(`ชนะ ${m.name} Lv.${m.lv} ได้ EXP ${m.xp}`);me.xp+=m.xp;drop(m);me.money=(me.money||0)+m.xp*(m.boss?5:2);
   while(me.xp>=me.lv*30){me.xp-=me.lv*30;me.lv++;me.pts=(me.pts||0)+3;me.hp=max();say('เลเวลอัป '+me.lv)}
   if(m.boss)gain(true);else if(Math.random()<.6)gain(Math.random()<.05);
   die(m.g);mobs.splice(mobs.indexOf(m),1);
@@ -397,7 +397,7 @@ function hud(){
   $('hp').firstChild.style.width=Math.max(0,me.hp/max()*100)+'%';
   drawUI();
   const m=nearest(4);
-  $('foe').textContent=msg||(safe()?'🛡 เขตปลอดภัย':'')||(m?`${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
+  $('foe').textContent=msg||(safe()?'🛡 เขตปลอดภัย':'')||(m?`Lv.${m.lv} ${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
   slots.forEach((c,i)=>{const b=$('s'+i);const im=c&&window.CARD_IMG&&CARD_IMG[c];
     b.style.backgroundImage=im?`url(${im})`:'';b.style.opacity=cds[i]>0?.55:1;
     b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':'';
@@ -406,7 +406,7 @@ function hud(){
     else{delete b.dataset.t;delete b.dataset.i}});
   $('log').innerHTML=logs.slice(0,3).map(l=>`<div>${l}</div>`).join('');
   if($('bookbox').hidden){save();return}
-  const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
+  const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}${starTag(n)}</div>`:'<div>?</div>';
   const all=[...SPECIAL,...COMMON],bn=bonus();
   const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>โบนัสจากสเตตัสและอุปกรณ์: โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
   if($('book').innerHTML!==book)$('book').innerHTML=book;
@@ -516,7 +516,7 @@ const RECIPE=[
  {id:'sword2',n:'⚔ ดาบกระดูก',slot:'weapon',atk:14,need:{'กระดูก':12,'คริสตัลบอส':1}},
  {id:'armor1',n:'🛡 เกราะหนัง',slot:'armor',def:3,hp:20,need:{'เจลสไลม์':10}},
  {id:'armor2',n:'🛡 เกราะอัศวิน',slot:'armor',def:8,hp:70,need:{'เศษเหล็ก':12,'คริสตัลบอส':1}},
- {id:'card',n:'🃏 การ์ดใหม่',need:{'เจลสไลม์':8}},
+ {id:'card',n:'🃏 การ์ดสุ่ม',need:{'เจลสไลม์':8}},
  {id:'rare',n:'★ การ์ดพิเศษ',need:{'คริสตัลบอส':2,'กระดูก':5}}];
 function gear(){const g={atk:0,def:0,hp:0};Object.values(me.equip||{}).forEach(id=>{const r=RECIPE.find(x=>x.id===id);if(r)for(const k in g)g[k]+=r[k]||0});return g}
 function drop(m){
@@ -555,7 +555,7 @@ showStats=function(){
   if(tab==='stat')h=`<p>โจมตี +${bn.atk} · ป้องกัน +${bn.def} · เลือด ${max()} · มานา ${maxMp()}<br>แต้มเหลือ ${me.pts} · ฿${me.money}</p>`+
     [['str','💪 พลังโจมตี'],['def','🛡 ป้องกัน'],['vit','❤ พลังชีวิต'],['ene','💧 มานา']].map(([k,n])=>`<p>${n}<b>${me.st[k]}</b>${btn('st:'+k,'＋',0,!me.pts)}</p>`).join('')+
     `<p>${btn('buy','ซื้อการ์ด ฿150',0,me.money<150)}${btn('reset','รีสเตตัส ฿200',0,me.money<200)}</p>`;
-  if(tab==='deck')h=`<p>เลือกช่อง แล้วแตะการ์ด</p><div class="grid">${me.deck.map((c,i)=>btn('slot:'+i,c?img(c)+c:'ว่าง '+(i+1),i===pickSlot)).join('')}</div><hr><div class="grid">${me.cards.filter(c=>!passive(c)).map(c=>btn('card:'+c,img(c)+c,me.deck.includes(c))).join('')}</div>`;
+  if(tab==='deck')h=`<p>เลือกช่อง แล้วแตะการ์ด</p><div class="grid">${me.deck.map((c,i)=>btn('slot:'+i,c?img(c)+c+starTag(c):'ว่าง '+(i+1),i===pickSlot)).join('')}</div><hr><div class="grid">${me.cards.filter(c=>!passive(c)).map(c=>btn('card:'+c,img(c)+c+starTag(c),me.deck.includes(c))).join('')}</div>`;
   if(tab==='craft')h=`<p>${['เจลสไลม์','เศษเหล็ก','กระดูก','คริสตัลบอส'].map(n=>`${n} ${me.mat[n]||0}`).join(' · ')}</p>`+
     RECIPE.map(r=>{const have=r.slot&&me.own.includes(r.id),eq=r.slot&&me.equip[r.slot]===r.id,ok=Object.entries(r.need).every(([n,q])=>(me.mat[n]||0)>=q);
       const info=r.slot?`โจมตี +${r.atk||0} ป้องกัน +${r.def||0} เลือด +${r.hp||0}`:'สุ่มได้ 1 ใบ';
@@ -583,7 +583,7 @@ $('stats').onclick=e=>{
 const NEW={};
 const EL={'ไฟ':['#e2462f','🔥','เผาต่อเนื่อง'],'น้ำ':['#2a8fe0','💧','ฟื้นเลือด'],'ดิน':['#9a6a34','⛰','เพิ่มโล่'],'ลม':['#2fbf9b','🌀','โดนทุกตัวรอบ ๆ'],'พิษ':['#8a3fc0','☠','พิษกัดนาน']};
 const TY={'โจมตี':'⚔','ป้องกัน':'🛡','อัญเชิญ':'🐉'};
-const RA=[{n:'คอมมอน',c:'#b8c2c8',m:1,cd:3,mp:10},{n:'แรร์',c:'#3da5ff',m:1.8,cd:6,mp:18},{n:'ตำนาน',c:'#ffc933',m:3,cd:12,mp:30}];
+const RA=[{n:'คอมมอน',c:'#b8c2c8',pct:200,cd:3,mp:10},{n:'แรร์',c:'#3da5ff',pct:350,cd:6,mp:18},{n:'ตำนาน',c:'#ffc933',pct:600,cd:12,mp:30}];
 function art(e,t,i){
   const r=RA[i],[col,ic]=EL[e];
   const rays=i==2?Array.from({length:12},(_,k)=>`<path d="M60 78L52 -20H68Z" fill="#ffe9a0" opacity=".35" transform="rotate(${k*30} 60 78)"/>`).join(''):'';
@@ -611,18 +611,20 @@ const SUIT={'♠':'ลม','♥':'น้ำ','♦':'ดิน','♣':'พิษ'
 document.head.insertAdjacentHTML('beforeend','<style>'+Object.entries(NEW).map(([c,k])=>{
   const a=`#book div[data-c="${c}"]`,b=`#stats button[data-k="card:${c}"]`;
   return `${a},${b}{border:3px solid ${RA[k.i].c};box-shadow:0 0 ${k.i*5}px ${RA[k.i].c}}${a}::before,${b}::before{content:'${EL[k.e][1]}${TY[k.t]}';display:block}`}).join('')+'</style>');
-const power=k=>Math.round((8+me.lv*2)*RA[k.i].m);
+const star=c=>1+((me.dup||{})[c]||0);
+const atkBase=()=>4+me.lv+bonus().atk;
+const power=c=>Math.round(atkBase()*RA[NEW[c].i].pct/100*star(c));
+const starTag=c=>me.dup&&me.dup[c]?` ★${1+me.dup[c]}`:'';
 const oldInfo=info;
-info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(k):0,0,k.t=='ป้องกัน'?power(k):0]:oldInfo(c)};
+info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(c):0,0,k.t=='ป้องกัน'?power(c):0]:oldInfo(c)};
 const oldAbout=about;
-about=c=>{const k=NEW[c];if(!k)return oldAbout(c);const p=power(k);
-  return `${RA[k.i].n} · ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
-const oldGain=gain;
+about=c=>{const k=NEW[c];if(!k)return oldAbout(c);const p=power(c),n=star(c);
+  return `${RA[k.i].n} · ★${n}<br>พลังโจมตี ${atkBase()} × ${RA[k.i].pct}% × ${n} ดาว = ${p}<br>ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
 gain=function(sp){
   const roll=Math.random(),i=sp?(roll<.4?2:1):(roll<.8?0:1);
-  const left=Object.keys(NEW).filter(c=>NEW[c].i==i&&!me.cards.includes(c));
-  if(!left.length||Math.random()<.3)return oldGain(sp);
-  const c=pick(left);me.cards.push(c);say('ได้การ์ด: '+c);
+  const c=pick(Object.keys(NEW).filter(c=>NEW[c].i==i));
+  if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`การ์ดซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${star(c)})`)}
+  else{me.cards.push(c);say('ได้การ์ด: '+c)}
 };
 let pets=[];
 const paused=()=>!me||!hero||!$('bookbox').hidden||!$('stats').hidden;
@@ -636,12 +638,12 @@ const oldSkill=skill;
 skill=function(i){
   const c=slots[i],k=NEW[c];if(!k)return oldSkill(i);
   if(paused()||cds[i]>0)return;
-  const r=RA[k.i],p=power(k),col=parseInt(EL[k.e][0].slice(1),16);
+  const r=RA[k.i],p=power(c),col=parseInt(EL[k.e][0].slice(1),16);
   if(me.mp<r.mp){say('มานาไม่พอ');return hud()}
   if(k.t=='โจมตี'){
     const list=k.e=='ลม'?mobs.filter(m=>gap(m)<3.5):[nearest(3.5)].filter(Boolean);
     if(!list.length){say('ไม่มีเป้าหมายใกล้ ๆ');return hud()}
-    list.forEach(m=>{element(k,m,p);hit(m,p+bonus().atk)});
+    list.forEach(m=>{element(k,m,p);hit(m,p)});
   }else if(k.t=='ป้องกัน'){
     hurtShield+=p;fx(me.x,me.y,col,true);
     if(k.e=='น้ำ'||k.e=='ดิน')element(k,me,p);
@@ -677,7 +679,30 @@ hud=function(){
   }
   oldHud();
   slots.forEach((c,i)=>{const k=NEW[c];if(!k){$('s'+i).style.removeProperty('--c');return}const b=$('s'+i);
+    if(star(c)>1&&!(cds[i]>0))b.textContent='★'+star(c);
     b.dataset.t={'โจมตี':'atk','ป้องกัน':'guard','อัญเชิญ':'sp'}[k.t];b.dataset.i=EL[k.e][1];b.style.setProperty('--c',RA[k.i].c);b.style.setProperty('--cd',Math.max(0,cds[i])/RA[k.i].cd*100+'%')});
+};
+// เลเวลมอน: ค่าพลังคูณทบทุกเลเวล
+const GROW={hp:1.2,atk:1.12,xp:1.18},BOSS_LV=[8,13,18];
+const tags={};
+function lvTag(lv){
+  if(!tags[lv]){
+    const cv=document.createElement('canvas');cv.width=128;cv.height=48;const x=cv.getContext('2d');
+    x.font='bold 30px system-ui';x.textAlign='center';x.textBaseline='middle';x.lineWidth=6;
+    x.strokeStyle='#000';x.strokeText('Lv.'+lv,64,24);x.fillStyle='#ffe066';x.fillText('Lv.'+lv,64,24);
+    tags[lv]=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false});
+  }
+  const s=new THREE.Sprite(tags[lv]);s.scale.set(.8,.3,1);return s;
+}
+const oldModel=model;
+model=function(m){
+  oldModel(m);
+  m.lv=m.boss?BOSS_LV[m.z]:1+m.z*5+rnd(5);
+  const n=m.lv-1;
+  m.max=m.hp=Math.round(22*Math.pow(GROW.hp,n)*(m.boss?2.5:1));
+  m.atk=Math.round(4*Math.pow(GROW.atk,n)*(m.boss?1.5:1));
+  m.xp=Math.round(10*Math.pow(GROW.xp,n)*(m.boss?2.5:1));
+  const t=lvTag(m.lv);t.position.y=m.boss?2.3:1.25;m.g.add(t);
 };
 const taps={};
 $('view').addEventListener('pointerdown',e=>{if(e.target.tagName=='CANVAS')taps[e.pointerId]=[e.clientX,e.clientY,performance.now()]});
