@@ -241,7 +241,12 @@ function loadDecor(){
     g.scene.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(m=>m.metalness=0)});
     const b=new THREE.Box3().setFromObject(g.scene);g.h=b.max.y-b.min.y;lib[k]=g;done()},undefined,done))));
 }
-const ready=Promise.all([loadModels(),loadExtra(),loadDecor()]);
+// ท่าร่ายสกิลจาก KayKit Adventurers (CC0) โดย Kay Lousberg
+function loadCast(){
+  if(!window.THREE||!THREE.GLTFLoader)return Promise.resolve();
+  return new Promise(done=>new THREE.GLTFLoader().load('anim/hero.glb',g=>done(g.animations),undefined,()=>done([])));
+}
+const ready=Promise.all([loadModels(),loadExtra(),loadDecor(),loadCast()]).then(r=>{if(lib.hero&&r[3])lib.hero.animations.push(...r[3])});
 function play3(o,n){
   const u=o.userData;if(!u.mx||u.now===n)return;
   const clip=u.clips.find(c=>c.name===n);if(!clip)return;
@@ -255,10 +260,12 @@ function char(k,h){
 function inst(k,list,h){
   if(!lib[k])return;
   lib[k].scene.updateMatrixWorld(true);
+  let wide=0;
+  if(k==='rock'){const b=new THREE.Box3().setFromObject(lib[k].scene);wide=ROCK_W/Math.max(b.max.x-b.min.x,b.max.z-b.min.z)}
   lib[k].scene.traverse(o=>{
     if(!o.isMesh)return;
     const m=new THREE.InstancedMesh(o.geometry,o.material,list.length),d=new THREE.Object3D(),x=new THREE.Matrix4();
-    list.forEach(([px,pz],i)=>{d.position.set(px,0,pz);d.scale.setScalar(h/lib[k].h);d.rotation.y=(px*7+pz)%6;d.updateMatrix();m.setMatrixAt(i,x.multiplyMatrices(d.matrix,o.matrixWorld))});
+    list.forEach(([px,pz],i)=>{d.position.set(px,0,pz);d.scale.setScalar(h/lib[k].h);if(wide)d.scale.set(wide,Math.min(h,1.3)/lib[k].h,wide);d.rotation.y=(px*7+pz)%6;d.updateMatrix();m.setMatrixAt(i,x.multiplyMatrices(d.matrix,o.matrixWorld))});
     (GRP||scene).add(m);
   });
 }
@@ -351,7 +358,7 @@ function fill(){
   const left=me.cards.filter(c=>!passive(c)&&!slots.includes(c));
   slots.forEach((s,i)=>{if(!s&&left.length)slots[i]=left.splice(rnd(left.length),1)[0]});
 }
-function attack(){if(atkCd>0||!hero)return;atkCd=.4/(1+spdPct()/100);if(hero.userData.mx){hero.userData.now='';play3(hero,'1H_Melee_Attack_Chop');hero.userData.hold=.6*atkCd/.4}const m=nearest(1.7);if(m)hit(m,4+me.lv+bonus().atk)}
+function attack(){if(atkCd>0||!hero)return;atkCd=.4/(1+spdPct()/100);if(hero.userData.mx&&!(Date.now()<castEnd)){hero.userData.now='';play3(hero,'1H_Melee_Attack_Chop');hero.userData.hold=.6*atkCd/.4}const m=nearest(1.7);if(m)hit(m,4+me.lv+bonus().atk)}
 function skill(i){
   const c=slots[i];if(!c||cds[i]>0)return;
   const cost=SPECIAL.includes(c)?30:10;if(me.mp<cost){say('มานาไม่พอ');return hud()}
@@ -367,8 +374,18 @@ function skill(i){
 function bump(x,y){
   return !on('chariot')&&mobs.some(m=>{const d=Math.hypot(m.x-x,m.y-y);return d<(m.boss?1.1:.65)&&d<Math.hypot(m.x-me.x,m.y-me.y)});
 }
+const ROCK_W=1.3,ROCK_R=.82;
+function rockHit(x,y){
+  const rx=Math.round(x),ry=Math.round(y);
+  for(let i=rx-1;i<=rx+1;i++)for(let j=ry-1;j<=ry+1;j++){
+    if(!rock(i,j)||BIOME[bio(i,j)].t!=='rock')continue;
+    const d=Math.hypot(i-x,j-y);
+    if(d<ROCK_R&&d<Math.hypot(i-me.x,j-me.y))return true; // เดินถอยออกได้เสมอ
+  }
+  return false;
+}
 function walk(dx,dy){
-  const free=(x,y)=>!blocked(Math.round(x),Math.round(y))&&!bump(x,y);
+  const free=(x,y)=>!blocked(Math.round(x),Math.round(y))&&!bump(x,y)&&!rockHit(x,y);
   if(free(me.x+dx,me.y))me.x+=dx;
   if(free(me.x,me.y+dy))me.y+=dy;
 }
@@ -1417,6 +1434,47 @@ skill=function(i){
   if(c!=='The Magician'&&c!=='The Star')last_leg=c;
   if(c!=='Wheel of Fortune'&&c!=='Joker ดำ')say(SK[c][0]);
   fx(me.x,me.y,hex(NEW[c].e),true);hud();
+};
+// ===== ท่าร่ายสกิล =====
+let castEnd=0;
+const KIND_ANIM={summon:'Spellcast_Raise',shield:'Block',heal:'Use_Item',regen:'Use_Item',mana:'Use_Item',balance:'Use_Item',buff:'Cheer',immune:'Cheer',
+  strike:'2H_Melee_Attack_Slice',multi:'Dualwield_Melee_Attack_Slice',aoe:'2H_Melee_Attack_Spin',knock:'2H_Melee_Attack_Spin',dash:'Dodge_Forward',stun:'Jump_Full_Short',rain:'Spellcast_Long'};
+const LEG_ANIM={'The Fool':'Dodge_Forward','The Magician':'Spellcasting','The High Priestess':'Spellcast_Raise','The Empress':'Spellcast_Raise',
+  'The Emperor':'Block','The Hierophant':'Spellcast_Long','The Lovers':'Spellcast_Shoot','The Chariot':'Cheer','Strength':'Cheer','The Hermit':'Dodge_Forward',
+  'Wheel of Fortune':'Interact','Justice':'2H_Melee_Attack_Slice','The Hanged Man':'Spellcast_Long','Death':'2H_Melee_Attack_Slice','Temperance':'Use_Item',
+  'The Devil':'Spellcast_Raise','The Tower':'Jump_Full_Short','The Star':'Cheer','The Moon':'Spellcast_Shoot','The Sun':'Spellcast_Raise',
+  'Judgement':'Spellcast_Long','The World':'2H_Melee_Attack_Spin','Joker สี':'Spellcasting','Joker ดำ':'Throw'};
+const cardTex={};
+function castFx(c){
+  const u=hero.userData,name=LEG_ANIM[c]||KIND_ANIM[SK[c]&&SK[c][1]]||'Spellcast_Shoot';
+  const clip=u.mx&&u.clips.find(a=>a.name===name);
+  if(clip){u.now='';play3(hero,name);u.mx.clipAction(clip).setDuration(.8);u.hold=.8;castEnd=Date.now()+800}
+  // วงเวท + ลำแสงสีตามธาตุ
+  const col=parseInt(EL[NEW[c].e][0].slice(1),16),big=NEW[c].i,sc=scene;
+  const m=new THREE.MeshBasicMaterial({color:col,transparent:true,side:THREE.DoubleSide,depthWrite:false});
+  const g=new THREE.Group(),a=new THREE.Mesh(new THREE.RingGeometry(.75,.9,6),m),b=new THREE.Mesh(new THREE.RingGeometry(.5,.58,3),m);
+  [a,b].forEach(r=>{r.rotation.x=-Math.PI/2;r.position.y=.07;g.add(r)});
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.45,.6,2.4,20,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  beam.position.y=1.2;if(big)g.add(beam);
+  // การ์ดลอยขึ้นเหนือหัว (เฉพาะระดับตำนาน)
+  let card=null;
+  if(big===2&&CARD_IMG[c]){
+    const t=cardTex[c]||(cardTex[c]=new THREE.TextureLoader().load(CARD_IMG[c]));
+    card=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));card.scale.set(.6,1,1);g.add(card);
+  }
+  sc.add(g);
+  tween(850,k=>{
+    g.position.set(me.x,0,me.y);const s=(1+big*.3)*Math.min(1,k*3);
+    a.scale.setScalar(s);b.scale.setScalar(s);a.rotation.z=k*4;b.rotation.z=-k*6;m.opacity=1-k*k;
+    beam.scale.set(1-k*.7,1,1-k*.7);beam.material.opacity=.45*(1-k);
+    if(card){card.position.y=1.5+Math.min(1,k*2.5)*.7;card.material.opacity=k<.7?1:(1-k)/.3}
+  },()=>{sc.remove(g);[a,b,beam].forEach(o=>o.geometry.dispose());m.dispose();beam.material.dispose();if(card)card.material.dispose()});
+}
+const castSkill=skill;
+skill=function(i){
+  const c=slots[i],before=cds[i];
+  castSkill(i);
+  if(c&&!(before>0)&&cds[i]>0&&hero)castFx(c);
 };
 if(me&&me.cards)play();
 </script>
