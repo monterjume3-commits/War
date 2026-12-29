@@ -126,8 +126,8 @@ const S=['♠','♥','♦','♣'],T=['ถ้วย','ดาบ','ไม้เท
 const SPECIAL=[...'The Fool,The Magician,The High Priestess,The Empress,The Emperor,The Hierophant,The Lovers,The Chariot,Strength,The Hermit,Wheel of Fortune,Justice,The Hanged Man,Death,Temperance,The Devil,The Tower,The Star,The Moon,The Sun,Judgement,The World'.split(','),...T.flatMap(s=>['King','Queen','Knight'].map(r=>r+' '+s)),...S.flatMap(s=>['K','Q','J'].map(r=>r+s)),'Joker สี','Joker ดำ'];
 const COMMON=[...S.flatMap(s=>RANK.map(r=>s+' '+r)),...T.flatMap(s=>[...RANK,'Page'].map(r=>s+' '+r))];
 // แพสซีฟ: ทาโรต์ชุดใหญ่ (โจมตี), ♦ (ป้องกัน), เหรียญ (พลังชีวิต) ที่เหลือเป็นแอคทีฟ
-const passive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
-const bonus=()=>{const n=f=>me.cards.filter(f).length;const st=me.st||{},q=gear();return {atk:q.atk+2*(st.str||0)+2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:q.def+(st.def||0)+n(c=>c.startsWith('♦ ')),hp:q.hp+8*(st.vit||0)+5*n(c=>c.startsWith('เหรียญ '))}};
+const passive=c=>false,oldPassive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
+const bonus=()=>{const n=f=>0;const st=me.st||{},q=gear();return {atk:q.atk+2*(st.str||0)+2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:q.def+(st.def||0)+n(c=>c.startsWith('♦ ')),hp:q.hp+8*(st.vit||0)+5*n(c=>c.startsWith('เหรียญ '))}};
 const N=81,C=40,KEY='war-world';
 const MON=[['สไลม์','ค้างคาวยักษ์'],['โจรป่า','คนเถื่อน'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
 const BOSS=[['ราชาสไลม์',54,40,0],['มังกรป่า',40,14,1],['ราชันเงา',6,6,2]];
@@ -408,7 +408,7 @@ function hud(){
   if($('bookbox').hidden){save();return}
   const cell=n=>me.cards.includes(n)?`<div data-c="${n}" class="on ${SPECIAL.includes(n)?'sp':''}">${window.CARD_IMG?`<img src="${CARD_IMG[n]}" alt="">`:''}${n}</div>`:'<div>?</div>';
   const all=[...SPECIAL,...COMMON],bn=bonus();
-  const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>แพสซีฟ (ได้ผลเอง): โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
+  const book=`<h3>แอคทีฟ (กดใช้)</h3>${all.filter(n=>!passive(n)).map(cell).join('')}<h3>โบนัสจากสเตตัสและอุปกรณ์: โจมตี +${bn.atk} ป้องกัน +${bn.def} พลังชีวิต +${bn.hp}</h3>${all.filter(passive).map(cell).join('')}`;
   if($('book').innerHTML!==book)$('book').innerHTML=book;
   save();
 }
@@ -591,7 +591,26 @@ function art(e,t,i){
   return 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(svg)));
 }
 window.CARD_IMG=window.CARD_IMG||{};
-for(const e in EL)for(const t in TY)RA.forEach((r,i)=>{const c=`${e}-${t} ${r.n}`;NEW[c]={e,t,i};(i==2?SPECIAL:COMMON).push(c);CARD_IMG[c]=art(e,t,i)});
+const TYPES3=['โจมตี','ป้องกัน','อัญเชิญ'];
+const SUIT={'♠':'ลม','♥':'น้ำ','♦':'ดิน','♣':'พิษ','ดาบ':'ลม','ถ้วย':'น้ำ','เหรียญ':'ดิน','ไม้เท้า':'ไฟ'};
+[...SPECIAL,...COMMON].forEach(c=>{
+  const x=SPECIAL.indexOf(c);let e,t,i;
+  if(x>=0&&x<22){e=Object.keys(EL)[x%5];t=TYPES3[x%3];i=2}
+  else if(c.startsWith('Joker')){const red=c.endsWith('สี');e=red?'ไฟ':'พิษ';t=red?'อัญเชิญ':'โจมตี';i=2}
+  else{
+    let su,r;
+    if(/^(King|Queen|Knight) /.test(c))[r,su]=c.split(' ');
+    else if(/^[KQJ][♠♥♦♣]$/.test(c)){r=c[0];su=c[1]}
+    else [su,r]=c.split(' ');
+    const court=['K','Q','J','King','Queen','Knight'].includes(r);
+    e=SUIT[su];i=court?1:0;
+    t=court?(r[0]=='Q'?'ป้องกัน':r=='K'||r=='King'?'อัญเชิญ':'โจมตี'):['A','2','3','4','5'].includes(r)?'โจมตี':['6','7','8'].includes(r)?'ป้องกัน':'อัญเชิญ';
+  }
+  NEW[c]={e,t,i};
+});
+document.head.insertAdjacentHTML('beforeend','<style>'+Object.entries(NEW).map(([c,k])=>{
+  const a=`#book div[data-c="${c}"]`,b=`#stats button[data-k="card:${c}"]`;
+  return `${a},${b}{border:3px solid ${RA[k.i].c};box-shadow:0 0 ${k.i*5}px ${RA[k.i].c}}${a}::before,${b}::before{content:'${EL[k.e][1]}${TY[k.t]}';display:block}`}).join('')+'</style>');
 const power=k=>Math.round((8+me.lv*2)*RA[k.i].m);
 const oldInfo=info;
 info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(k):0,0,k.t=='ป้องกัน'?power(k):0]:oldInfo(c)};
@@ -650,10 +669,15 @@ setInterval(()=>{
 },100);
 const oldHud=hud;
 hud=function(){
-  if(me&&!me.newcards){me.newcards=1;['ไฟ-โจมตี คอมมอน','ดิน-ป้องกัน คอมมอน','น้ำ-อัญเชิญ คอมมอน'].forEach(c=>{if(!me.cards.includes(c))me.cards.push(c)})}
+  if(me&&!me.v11){me.v11=1;
+    const bad=c=>c&&!NEW[c],extra=me.cards.filter(bad).length;
+    me.cards=me.cards.filter(c=>NEW[c]);
+    for(let j=0;j<extra;j++){const left=Object.keys(NEW).filter(c=>!me.cards.includes(c));if(left.length)me.cards.push(pick(left))}
+    if(me.deck&&me.deck.some(bad)){me.deck=null;fill()}
+  }
   oldHud();
-  slots.forEach((c,i)=>{const k=NEW[c];if(!k)return;const b=$('s'+i);
-    b.dataset.t={'โจมตี':'atk','ป้องกัน':'guard','อัญเชิญ':'sp'}[k.t];b.dataset.i=TY[k.t];b.style.setProperty('--cd',Math.max(0,cds[i])/RA[k.i].cd*100+'%')});
+  slots.forEach((c,i)=>{const k=NEW[c];if(!k){$('s'+i).style.removeProperty('--c');return}const b=$('s'+i);
+    b.dataset.t={'โจมตี':'atk','ป้องกัน':'guard','อัญเชิญ':'sp'}[k.t];b.dataset.i=EL[k.e][1];b.style.setProperty('--c',RA[k.i].c);b.style.setProperty('--cd',Math.max(0,cds[i])/RA[k.i].cd*100+'%')});
 };
 const taps={};
 $('view').addEventListener('pointerdown',e=>{if(e.target.tagName=='CANVAS')taps[e.pointerId]=[e.clientX,e.clientY,performance.now()]});
