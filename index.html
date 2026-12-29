@@ -32,12 +32,21 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #book{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
 #turn{display:none}
 @media(orientation:portrait) and (pointer:coarse){#turn{display:flex;position:absolute;inset:0;z-index:3;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--bg)}}
+#view button{color:#fff;background:radial-gradient(circle at 35% 30%,#4f8fb0cc,#14323ae6);border:2px solid #ffffffb0;box-shadow:0 3px 8px #0006;font-weight:700}
+#view button:active{transform:scale(.92)}
+#view button.sp{color:#3a2500;background:radial-gradient(circle at 35% 30%,#fff1b8,#e0a62a)}
+#view #atk{background:radial-gradient(circle at 35% 30%,#ff8a80,#a3203f)}
+#top{right:auto;width:min(330px,55%);background:#0b2230a6;border-radius:10px;padding:6px 10px}
+#hp{height:8px;background:#0008;border-radius:4px;margin:3px 0;overflow:hidden}#hp i{display:block;height:100%;background:linear-gradient(90deg,#e5484d,#ff9a76)}
+#stick{background:#0b223066;border:2px solid #ffffff80}
+.dmg{position:absolute;color:#ffe066;font:800 22px system-ui;text-shadow:0 2px 3px #000;pointer-events:none;animation:up .7s forwards}
+@keyframes up{to{transform:translateY(-36px);opacity:0}}
 </style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
-<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><p id="foe" role="status"></p><div id="log"></div></div><button id="open">สมุดการ์ด</button></div>
+<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="turn">หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น<br>(เปิดหมุนหน้าจออัตโนมัติ)</div>
 </div>
@@ -85,14 +94,22 @@ const mat=c=>new THREE.MeshLambertMaterial({color:c});
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=r=>new THREE.SphereGeometry(r,12,8),cone=(r,h,n)=>new THREE.ConeGeometry(r,h,n||10);
 function mesh(g,c,x,y,z,p){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
 function many(g,c,list,y){
-  const m=new THREE.InstancedMesh(g,mat(c),list.length),o=new THREE.Object3D();
-  list.forEach(([x,z],i)=>{o.position.set(x,y,z);o.updateMatrix();m.setMatrixAt(i,o.matrix)});
+  const m=new THREE.InstancedMesh(g,mat(0xffffff),list.length),o=new THREE.Object3D(),col=new THREE.Color();
+  list.forEach(([x,z],i)=>{o.position.set(x,y,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,col.set(c).offsetHSL(0,0,((x*31+z*17)%7-3)*.012))});
   scene.add(m);
+}
+const shadow=(r,p)=>{const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.012;p.add(m);return m};
+const eyes=(g,y,z,r)=>[-r,r].forEach(x=>{mesh(ball(.07),0xffffff,x,y,z,g);mesh(ball(.035),0x1a0a0a,x,y,z+.055,g)});
+function pop(m,d){
+  const v=new THREE.Vector3(m.x,1,m.y).project(cam),e=document.createElement('span');
+  e.className='dmg';e.textContent=d;e.style.left=(v.x+1)/2*$('view').clientWidth+'px';e.style.top=(1-v.y)/2*$('view').clientHeight+'px';
+  $('view').append(e);setTimeout(()=>e.remove(),700);
 }
 function model(m){
   const g=new THREE.Group(),k=m.z*2.5+1,b=m.boss?2.5:1;
   if(m.boss){mesh(ball(.55),[0x2fae40,0x5a3b1c,0x2a1b3d][m.z],0,.55,0,g);mesh(cone(.3,.45,5),0xf2c230,0,1.25,0,g)}
-  else mesh(m.i?cone(.3,.75):ball(.32),COL[m.z][m.i],0,m.i?.37:.32,0,g);
+  else{mesh(m.i?cone(.3,.75):ball(.32),COL[m.z][m.i],0,m.i?.37:.32,0,g);if(m.i)mesh(ball(.2),COL[m.z][m.i],0,.7,0,g)}
+  eyes(g,m.boss?.68:m.i?.74:.42,m.boss?.48:m.i?.16:.27,m.boss?.18:.1);shadow(m.boss?.6:.35,g);
   m.max=m.hp=Math.round((14+k*8)*b);m.atk=Math.round((2+k*2)*(m.boss?1.5:1));m.xp=Math.round(k*10*b);m.cd=0;m.g=g;
   g.position.set(m.x,0,m.y);dyn.add(g);
 }
@@ -111,18 +128,29 @@ function init3d(){
   const tiles=[[],[],[]],rocks=[[],[],[]];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){tiles[zone(x,y)].push([x,y]);if(rock(x,y))rocks[zone(x,y)].push([x,y])}
   [0x8fca7a,0x3f7a55,0x8d8a9c].forEach((c,i)=>many(box(1,.2,1),c,tiles[i],-.1));
-  many(cone(.4,.9),0x3d8b45,rocks[0],.45);many(cone(.45,1.3),0x1f4d33,rocks[1],.65);many(new THREE.DodecahedronGeometry(.48),0x6b6e76,rocks[2],.3);
+  many(new THREE.CylinderGeometry(.09,.13,.4,6),0x7a5230,rocks[0].concat(rocks[1]),.2);
+  many(cone(.45,.8,8),0x3fa34d,rocks[0],.7);many(cone(.3,.55,8),0x66c25a,rocks[0],1.1);
+  many(cone(.5,1,7),0x1f5a3a,rocks[1],.8);many(cone(.34,.75,7),0x2f7a4c,rocks[1],1.35);
+  many(new THREE.DodecahedronGeometry(.48),0x77798a,rocks[2],.3);
+  const deco=[[],[]];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&(x*13+y*29)%9==0)deco[(x+y)%2].push([x+.3,y-.25]);
+  many(ball(.07),0xfff1a0,deco[0],.06);many(ball(.07),0xff8fb3,deco[1],.06);
+  const sea=mesh(new THREE.PlaneGeometry(120,120),0x2f86c4,C,-.25,C,scene);sea.rotation.x=-Math.PI/2;
   mesh(box(.7,.6,.7),0xf3e2b8,C,.3,C-1,scene);mesh(cone(.62,.5,4),0xb3264a,C,.85,C-1,scene).rotation.y=Math.PI/4;
   dyn=new THREE.Group();scene.add(dyn);
   hero=new THREE.Group();scene.add(hero);
-  mesh(cone(.25,.6),0x2456c9,0,.3,0,hero);mesh(ball(.17),0xf1c7a0,0,.7,0,hero);mesh(box(.06,.06,.7),0xdde6ea,.25,.4,.2,hero);
+  shadow(.32,hero);
+  mesh(cone(.27,.6),0x2456c9,0,.32,0,hero);mesh(box(.38,.5,.05),0xb3264a,0,.36,-.2,hero).rotation.x=.25;
+  mesh(ball(.19),0xf1c7a0,0,.74,0,hero);eyes(hero,.76,.14,.075);
+  mesh(cone(.27,.42),0x1b3f94,0,1.08,0,hero);mesh(new THREE.CylinderGeometry(.34,.34,.04,16),0x1b3f94,0,.89,0,hero);
+  mesh(box(.06,.07,.65),0xe8f4ff,.3,.42,.2,hero);mesh(box(.2,.08,.06),0xf2c230,.3,.42,-.08,hero);
   mobs.forEach(model);chests.forEach(chestModel);size();return true;
 }
 function size(){const v=$('view');if(!v.clientWidth)return;R.setSize(v.clientWidth,v.clientHeight);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
 const gap=m=>Math.hypot(m.x-me.x,m.y-me.y);
 const nearest=range=>mobs.filter(m=>gap(m)<range).sort((a,b)=>gap(a)-gap(b))[0];
 function hit(m,d){
-  m.hp-=d;hero.rotation.y=Math.atan2(m.x-me.x,m.y-me.y);
+  m.hp-=d;pop(m,d);hero.rotation.y=Math.atan2(m.x-me.x,m.y-me.y);
   if(m.hp>0)return;
   say(`ชนะ ${m.name} ได้ EXP ${m.xp}`);me.xp+=m.xp;
   while(me.xp>=me.lv*30){me.xp-=me.lv*30;me.lv++;me.hp=max();say('เลเวลอัป '+me.lv)}
@@ -166,7 +194,8 @@ function loop(t){
   hero.position.set(me.x,Math.sin(jumpT/.5*Math.PI),me.y);
   for(const m of mobs){
     const d=gap(m);m.g.visible=d<18;m.cd-=dt;
-    if(d<4&&d>.9&&dist(m.x,m.y)>2){m.x+=(me.x-m.x)/d*1.6*dt;m.y+=(me.y-m.y)/d*1.6*dt;m.g.position.set(m.x,0,m.y)}
+    m.g.position.y=Math.abs(Math.sin(t/260+m.x))*.09;
+    if(d<4&&d>.9&&dist(m.x,m.y)>2){m.x+=(me.x-m.x)/d*1.6*dt;m.y+=(me.y-m.y)/d*1.6*dt;m.g.position.x=m.x;m.g.position.z=m.y}
     if(d<1.2&&m.cd<=0&&!jumpT){
       m.cd=1.2;const a=Math.max(0,m.atk-hurtShield);hurtShield=Math.max(0,hurtShield-m.atk);me.hp-=a;
       if(me.hp<=0){say('คุณแพ้ กลับเมือง');me.hp=max();me.x=me.y=C;break}
@@ -182,6 +211,7 @@ function loop(t){
 function hud(){
   if(!me)return;
   $('me').textContent=`${me.name} Lv.${me.lv} | พลัง ${me.hp}/${max()} | EXP ${me.xp}/${me.lv*30} | การ์ด ${me.cards.length}/132`;
+  $('hp').firstChild.style.width=Math.max(0,me.hp/max()*100)+'%';
   const m=nearest(4);
   $('foe').textContent=msg||(m?`${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
   slots.forEach((c,i)=>{const b=$('s'+i);b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':''});
