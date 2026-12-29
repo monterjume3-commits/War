@@ -624,8 +624,8 @@ const RATE={normal:[.01,.12],special:[.50,.50]};
 gain=function(sp){
   const [leg,rare]=RATE[sp?'special':'normal'],roll=Math.random(),i=roll<leg?2:roll<leg+rare?1:0;
   const c=pick(Object.keys(NEW).filter(c=>NEW[c].i==i));
-  if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`การ์ดซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${starMul(star(c))})`)}
-  else{me.cards.push(c);say('ได้การ์ด: '+c)}
+  if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`${GEAR[c]?'ของ':'การ์ด'}ซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${starMul(star(c))})`)}
+  else{me.cards.push(c);say((GEAR[c]?'ได้ของ: ':'ได้การ์ด: ')+c)}
   if(i)reveal(c);
 };
 let pets=[];
@@ -738,7 +738,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 const bookHead=document.createElement('div');bookHead.id='bookhead';
 bookHead.innerHTML='<b>สมุดสะสม</b><span></span>';bookHead.append($('close'));$('bookbox').prepend(bookHead);
 function drawBook(){
-  const owned=new Set(me.cards),all=Object.keys(NEW);
+  const owned=new Set(me.cards),all=Object.keys(NEW).filter(c=>!GEAR[c]);
   bookHead.querySelector('span').textContent=`สะสมแล้ว ${all.filter(c=>owned.has(c)).length}/${all.length}`;
   return [2,1,0].map(i=>{const list=all.filter(c=>NEW[c].i===i);
     return `<h3 style="color:${RA[i].c}">${RA[i].n} ${list.filter(c=>owned.has(c)).length}/${list.length}</h3>`+
@@ -805,10 +805,36 @@ const gearStat=(c,x)=>Math.round(GEAR[c][x]*starMul(star(c)));
 // ใส่อาวุธ เกราะ และเครื่องประดับที่ดีที่สุดให้อัตโนมัติ อย่างละ 1 ใบ
 const score=c=>(gearStat(c,3)+gearStat(c,4))*5+gearStat(c,5);
 const best=t=>me.cards.filter(c=>GEAR[c]&&GEAR[c][0]===t).sort((a,b)=>score(b)-score(a))[0];
+const TYPES=['อาวุธ','เกราะ','เครื่องประดับ'];
+// ช่องว่างจะใส่ของที่ดีที่สุดให้ก่อน ถ้าเลือกเองแล้วใช้ตามที่เลือก ('' = ถอด)
+const worn=t=>{const w=(me.wear||{})[t];return w===undefined?best(t):me.cards.includes(w)?w:undefined};
+// รูปของ: ถ้ามีไฟล์ gear/24.png ... gear/41.png จะใช้แทนไอคอน
+Object.keys(GEAR).forEach((n,k)=>{const im=new Image();im.onload=()=>CARD_IMG[n]=im.src;im.src=`gear/${24+k}.png`});
+let wType='อาวุธ';
+const baseStats=showStats;
+showStats=function(){
+  baseStats();
+  const nav=$('stats').querySelector('nav');
+  nav.lastElementChild.insertAdjacentHTML('beforebegin',`<button data-k="tab:wear" class="${tab==='wear'?'on':''}">สวมใส่</button>`);
+  if(tab!=='wear')return;
+  const list=me.cards.filter(c=>GEAR[c]&&GEAR[c][0]===wType).sort((a,b)=>GEAR[b][1]-GEAR[a][1]||score(b)-score(a));
+  const stat=c=>[['โจมตี',3],['ป้องกัน',4],['เลือด',5]].filter(([,x])=>GEAR[c][x]).map(([n,x])=>n+' +'+gearStat(c,x)).join(' ');
+  const cell=(k,c,on,label)=>`<button data-k="${k}" class="${on?'on':''}" style="${c?'border:3px solid '+RA[GEAR[c][1]].c:''}">${c?`<img src="${CARD_IMG[c]}" alt="">${c} ★${star(c)}<br><small>${stat(c)}</small>`:label}</button>`;
+  $('stats').firstElementChild.insertAdjacentHTML('beforeend',`<p>เลือกช่อง แล้วแตะของ (แตะชิ้นที่ใส่อยู่เพื่อถอด)</p><div class="grid">${TYPES.map(t=>cell('wslot:'+t,worn(t),t===wType,t+' ว่าง')).join('')}</div><hr><div class="grid">${list.length?list.map(c=>cell('wear:'+c,c,worn(wType)===c)).join(''):'ยังไม่มี'+wType}</div>`);
+};
+$('menu').onclick=()=>showStats();
+const baseStatsClick=$('stats').onclick;
+$('stats').onclick=e=>{
+  const el=e.target.closest('[data-k]');
+  if(el){const [a,v]=el.dataset.k.split(':');
+    if(a==='wslot')wType=v;
+    if(a==='wear'){me.wear=me.wear||{};me.wear[wType]=worn(wType)===v?'':v}}
+  baseStatsClick(e);
+};
 const craftGear=gear;
 gear=function(){
   const g=craftGear();
-  ['อาวุธ','เกราะ','เครื่องประดับ'].map(best).filter(Boolean).forEach(c=>{g.atk+=gearStat(c,3);g.def+=gearStat(c,4);g.hp+=gearStat(c,5)});
+  TYPES.map(worn).filter(Boolean).forEach(c=>{g.atk+=gearStat(c,3);g.def+=gearStat(c,4);g.hp+=gearStat(c,5)});
   return g;
 };
 const skillClick=$('book').onclick;
@@ -830,6 +856,7 @@ if(me&&me.cards){
   me.v11=1;save();
 }
 $('bookbox').insertAdjacentHTML('beforeend','<p style="font-size:.7rem;opacity:.6">ไอคอนอุปกรณ์: game-icons.net (CC BY 3.0) โดย Lorc, Delapouite, Skoll และผู้ร่วมทำ</p>');
+document.head.insertAdjacentHTML('beforeend','<style>html,body{background:#08151c}</style>');
 if(me&&me.cards)play();
 </script>
 </body>
