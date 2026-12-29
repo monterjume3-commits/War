@@ -1501,7 +1501,7 @@ for(const [c,[i,ic,e,p,act]] of Object.entries(PCARD)){
 }
 document.head.insertAdjacentHTML('beforeend','<style>'+Object.keys(PCARD).map(c=>`#book div[data-c="${c}"],#stats button[data-k="card:${c}"]{border:3px solid ${RA[NEW[c].i].c}}`).join('')+'</style>');
 const pasText=c=>Object.entries(PAS[c]).map(([k,v])=>PNAME[k][0]+v+PNAME[k][1]).join(' · ');
-const psum=k=>me?[...new Set([...slots,...(me.pas||[]).filter(c=>c&&pureP(c))])].reduce((a,c)=>a+(c&&me.cards.includes(c)&&PAS[c]&&PAS[c][k]?PAS[c][k]*(['cdr','ls','spd','crit','dmg','money','xp','drop'].includes(k)?1:starMul(star(c))):0),0):0;
+const psum=k=>me?[...new Set(me.pas||[])].reduce((a,c)=>a+(c&&me.cards.includes(c)&&PAS[c]&&PAS[c][k]?PAS[c][k]*(['cdr','ls','spd','crit','dmg','money','xp','drop'].includes(k)?1:starMul(star(c))):0),0):0;
 const pasBonus=bonus;
 bonus=()=>{const b=pasBonus();return {...b,atk:b.atk+Math.round(psum('atk')),def:b.def+Math.round(psum('def')),hp:b.hp+Math.round(psum('hp'))}};
 const pasCrit=critPct,pasSpd=spdPct;
@@ -1522,7 +1522,7 @@ const pasClick=$('book').onclick;
 $('book').onclick=e=>{
   pasClick(e);
   const el=e.target.closest('[data-c]'),c=el&&el.dataset.c;if(!c||!PAS[c])return;
-  const h=$('card').querySelector('h3');if(h)h.insertAdjacentHTML('afterend',`<p>✦ พาสซีฟ (${pureP(c)?'เมื่อใส่ช่องพาสซีฟ':'เมื่อใส่ช่องสกิล'}): ${pasText(c)}</p>`);
+  const h=$('card').querySelector('h3');if(h)h.insertAdjacentHTML('afterend',`<p>✦ พาสซีฟ (เมื่อใส่ช่องพาสซีฟ): ${pasText(c)}</p>`);
 };
 // ===== การ์ดบัฟ: [ระดับ, ไอคอน, ชนิด, ค่า, วินาที, คำอธิบาย] คูลดาวน์ = 2 เท่าของเวลาบัฟ
 const BCARD={
@@ -1589,7 +1589,7 @@ const pFill=fill;
 fill=function(){
   me.pas=me.pas||[null,null,null];
   (me.deck||[]).forEach((c,i)=>{if(c&&pureP(c)){const j=me.pas.indexOf(null);if(j>=0&&!me.pas.includes(c))me.pas[j]=c;me.deck[i]=null;slots[i]=null}});
-  me.pas=me.pas.map(c=>c&&pureP(c)?c:null);
+  me.pas=me.pas.map(c=>c&&PAS[c]?c:null); // PAS3: ตำนานใส่ช่องพาสซีฟได้
   pFill();
 };
 const pShow=showStats;
@@ -1606,7 +1606,7 @@ showStats=function(){
     `<h3>⚔ ช่องสกิลกด 5 ช่อง</h3><div class="grid">${me.deck.map((c,i)=>btn('slot:'+i,c,'ว่าง '+(i+1),i===pickSlot)).join('')}</div>`+
     `<h3>✦ ช่องพาสซีฟ 3 ช่อง <small>(แตะการ์ดซ้ำเพื่อถอด)</small></h3><div class="grid">${me.pas.map((c,i)=>btn('pslot:'+i,c,'ว่าง '+(i+1),i===pSlot)).join('')}</div>`+
     `<hr><h3>การ์ดสกิลกด</h3>${tiers(own.filter(c=>!pureP(c)),'card',me.deck)}`+
-    `<hr><h3>การ์ดพาสซีฟ</h3>${tiers(own.filter(pureP),'pcard',me.pas)}`;
+    `<hr><h3>การ์ดพาสซีฟ</h3>${tiers(own.filter(c=>PAS[c]),'pcard',me.pas)}`;
   box.scrollTop=y;
 };
 $('menu').onclick=showStats;
