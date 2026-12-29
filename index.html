@@ -136,16 +136,21 @@ try{me=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
 const say=m=>{logs.unshift(m);clearTimeout(say.t);say.t=setTimeout(()=>{logs.length=0},2500)},max=()=>40+me.lv*10+bonus().hp;
 const dist=(x,y)=>Math.max(Math.abs(x-C),Math.abs(y-C)),zone=(x,y)=>dist(x,y)<18?0:dist(x,y)<30?1:2;
-const rock=(x,y)=>dist(x,y)>2&&(x*7+y*13+x*y)%11==0&&!BOSS.some(b=>b[1]==x&&b[2]==y);
+const hsh=(x,y)=>{let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return (hsh(i,j)*(1-a)+hsh(i+1,j)*a)*(1-b)+(hsh(i,j+1)*(1-a)+hsh(i+1,j+1)*a)*b};
+const nearBoss=(x,y)=>BOSS.some(b=>Math.abs(b[1]-x)<4&&Math.abs(b[2]-y)<4);
+const water=(x,y)=>dist(x,y)>6&&noise(x/13+9,y/13+9)>.77&&!nearBoss(x,y);
+const rock=(x,y)=>dist(x,y)>3&&!water(x,y)&&hsh(x+71,y-13)<.075&&!nearBoss(x,y);
+const blocked=(x,y)=>rock(x,y)||water(x,y);
 function free(){
   let x,y;
-  do{x=rnd(N);y=rnd(N)}while(rock(x,y)||dist(x,y)<3||(me.x==x&&me.y==y)||mobs.some(m=>m.x==x&&m.y==y)||chests.some(c=>c.x==x&&c.y==y));
+  let t=0;do{x=Math.round(me.x)+rnd(57)-28;y=Math.round(me.y)+rnd(57)-28}while(blocked(x,y)||dist(x,y)<3||(t++<50&&Math.hypot(x-me.x,y-me.y)<7)||(me.x==x&&me.y==y)||mobs.some(m=>m.x==x&&m.y==y)||chests.some(c=>c.x==x&&c.y==y));
   return {x,y};
 }
 function setup(){gen++;
   mobs=BOSS.map(([name,x,y,z])=>({name,x,y,z,boss:true}));chests=[];
-  for(let i=0;i<140;i++)spawn();
-  for(let i=0;i<36;i++)chests.push(free());
+  for(let i=0;i<80;i++)spawn();
+  for(let i=0;i<18;i++)chests.push(free());
 }
 function spawn(){const p=free(),z=zone(p.x,p.y),i=rnd(2);mobs.push({...p,z,i,name:MON[z][i]})}
 function gain(special){
@@ -168,8 +173,9 @@ function mesh(g,c,x,y,z,p){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z
 function many(g,c,list,y){
   const m=new THREE.InstancedMesh(g,mat(0xffffff),list.length),o=new THREE.Object3D(),col=new THREE.Color();
   list.forEach(([x,z],i)=>{o.position.set(x,y,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,col.set(c).offsetHSL(0,0,((x*31+z*17)%7-3)*.012))});
-  scene.add(m);
+  (GRP||scene).add(m);
 }
+let GRP=null;
 const shadow=(r,p)=>{const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.012;p.add(m);return m};
 const eyes=(g,y,z,r)=>[-r,r].forEach(x=>{mesh(ball(.07),0xffffff,x,y,z,g);mesh(ball(.035),0x1a0a0a,x,y,z+.055,g)});
 function pop(m,d){
@@ -240,7 +246,7 @@ function inst(k,list,h){
     if(!o.isMesh)return;
     const m=new THREE.InstancedMesh(o.geometry,o.material,list.length),d=new THREE.Object3D(),x=new THREE.Matrix4();
     list.forEach(([px,pz],i)=>{d.position.set(px,0,pz);d.scale.setScalar(h/lib[k].h);d.rotation.y=(px*7+pz)%6;d.updateMatrix();m.setMatrixAt(i,x.multiplyMatrices(d.matrix,o.matrixWorld))});
-    scene.add(m);
+    (GRP||scene).add(m);
   });
 }
 function model(m){
@@ -274,23 +280,14 @@ function init3d(){
   }
   scene=new THREE.Scene();scene.background=new THREE.Color(0x87c5e8);scene.fog=new THREE.Fog(0x87c5e8,10,20);
   scene.add(new THREE.HemisphereLight(0xffffff,0x445544,1.1));
-  const tiles=[[],[],[]],rocks=[[],[],[]];
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){tiles[zone(x,y)].push([x,y]);if(rock(x,y))rocks[zone(x,y)].push([x,y])}
-  [0x8fca7a,0x3f7a55,0x8d8a9c].forEach((c,i)=>many(box(1,.2,1),c,tiles[i],-.1));
-  inst('tree',rocks[0],2.6);inst('pine',rocks[1],3);inst('rock',rocks[2],1);
-  const bush=[],grass=[];
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&zone(x,y)<2&&dist(x,y)>3){const k=(x*31+y*17)%23;if(k==0)bush.push([x+.25,y+.2]);else if(k<4)grass.push([x-.2,y+.3])}
-  inst('dgrass',grass,.25);
-  const deco=[[],[]];
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&(x*13+y*29)%9==0)deco[(x+y)%2].push([x+.3,y-.25]);
-  many(ball(.07),0xfff1a0,deco[0],.06);many(ball(.07),0xff8fb3,deco[1],.06);
-  const sea=mesh(new THREE.PlaneGeometry(220,220),0x2f86c4,C,-.25,C,scene);sea.rotation.x=-Math.PI/2;
+  chunks.clear();
   if(lib.house){const h=lib.house.scene.clone();h.scale.setScalar(1.4/lib.house.h);h.position.set(C,0,C-1);scene.add(h)}
   scene.traverse(o=>{if(o.isInstancedMesh)o.frustumCulled=false});
   dyn=new THREE.Group();scene.add(dyn);
   hero=new THREE.Group();scene.add(hero);
   if(lib.hero){hero=char('hero',.95);scene.add(hero)}else mesh(cone(.27,.8),0x2456c9,0,.4,0,hero);
   shadow(.32,hero);
+  worldUpdate(true);
   mobs.forEach(model);chests.forEach(chestModel);npcSpawn();size();return true;
 }
 function size(){const v=$('view');if(!v.clientWidth)return;R.setSize(v.clientWidth,v.clientHeight);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
@@ -355,7 +352,7 @@ function skill(i){
   hud();
 }
 function walk(dx,dy){
-  const free=(x,y)=>x>=0&&y>=0&&x<N-1&&y<N-1&&!rock(Math.round(x),Math.round(y));
+  const free=(x,y)=>!blocked(Math.round(x),Math.round(y));
   if(free(me.x+dx,me.y))me.x+=dx;
   if(free(me.x,me.y+dy))me.y+=dy;
 }
@@ -388,6 +385,7 @@ function loop(t){
   if(i>=0){openChest(chests[i].g);chests.splice(i,1);say('เปิดหีบสมบัติ +50 บาท');me.money=(me.money||0)+50;gain(Math.random()<.1);const n=free();chests.push(n);chestModel(n);fill();hud()}
   if(gap({x:C,y:C})<1.5)me.hp=max();
   cam.position.set(me.x-Math.sin(yaw)*5,4,me.y-Math.cos(yaw)*5);cam.lookAt(me.x,.5,me.y);
+  worldUpdate();
   R.render(scene,cam);
   hudT-=dt;if(hudT<=0){hudT=.25;hud()}
 }
@@ -397,7 +395,7 @@ function hud(){
   $('hp').firstChild.style.width=Math.max(0,me.hp/max()*100)+'%';
   drawUI();
   const m=nearest(4);
-  $('foe').textContent=msg||(safe()?'🛡 เขตปลอดภัย':'')||(m?`Lv.${m.lv} ${m.name} พลัง ${m.hp}/${m.max}`:['ทุ่งหญ้า','ป่ามืด','แดนร้าง'][zone(me.x,me.y)]);
+  $('foe').textContent=msg||(safe()?'🛡 เขตปลอดภัย':'')||(m?`Lv.${m.lv} ${m.name} พลัง ${m.hp}/${m.max}`:BIOME[bio(me.x,me.y)].n);
   slots.forEach((c,i)=>{const b=$('s'+i);const im=c&&window.CARD_IMG&&CARD_IMG[c];
     b.style.backgroundImage=im?`url(${im})`:'';b.style.opacity=cds[i]>0?.55:1;
     b.textContent=c?(cds[i]>0?Math.ceil(cds[i])+' วิ':im?'':info(c)[0]):'ว่าง';b.className=c&&SPECIAL.includes(c)?'sp':'';
@@ -1160,9 +1158,12 @@ hit=(m,d)=>{
   if(combo>2&&combo%5===0)floatText('combo','คอมโบ ×'+combo,innerWidth/2,innerHeight*.3);
   critBase(m,d);
 };
-// กดปุ่มโจมตีค้าง = ตีรัว
-$('atk').addEventListener('pointerdown',()=>held=true);
-for(const ev of ['pointerup','pointercancel','blur'])addEventListener(ev,()=>held=false);
+// แตะจอค้าง = ตีรัว (ลากเพื่อหมุนกล้องจะไม่ตี)
+let holdT=0,holdAt=null;
+const stopHold=()=>{clearTimeout(holdT);held=false;holdAt=null};
+$('view').addEventListener('pointerdown',e=>{if(e.target.tagName!=='CANVAS')return;stopHold();holdAt=[e.pointerId,e.clientX,e.clientY];holdT=setTimeout(()=>held=true,250)});
+addEventListener('pointermove',e=>{if(holdAt&&e.pointerId===holdAt[0]&&Math.hypot(e.clientX-holdAt[1],e.clientY-holdAt[2])>14)stopHold()});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(holdAt&&e.pointerId===holdAt[0])stopHold()});
 setInterval(()=>{if(held&&!paused())attack()},60);
 document.head.insertAdjacentHTML('beforeend',`<style>
 .crit,.combo{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-50%);font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000;animation:rise .7s ease-out forwards}
@@ -1171,6 +1172,62 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .shake{animation:shake .2s}@keyframes shake{25%{transform:translate(-7px,4px)}50%{transform:translate(6px,-5px)}75%{transform:translate(-4px,-2px)}}
 @media(prefers-reduced-motion:reduce){.shake{animation:none}}
 </style>`);
+// โลกไม่มีขอบ สร้างทีละแผ่นรอบตัว
+const BIOME=[{n:'ทุ่งหญ้า',g:[0x86c96a,0xa9da78],sky:0x9fd4f0,t:'tree',h:2.4,f:[0xfff1a0,0xff8fb3]},
+  {n:'ป่ามืด',g:[0x2f6448,0x4c8a55],sky:0x6f9c9a,t:'pine',h:3,f:[0x8fe3ee,0xc9a0ff]},
+  {n:'แดนร้าง',g:[0x77708a,0x9d95a0],sky:0x9b8fae,t:'rock',h:1.1,f:[0xd8d2c0,0xb86adf]},
+  {n:'ทุ่งหิมะ',g:[0xcfe0ee,0xf6fbff],sky:0xc4d8ee,t:'pine',h:2.8,f:[0xffffff,0x9fd4ff]},
+  {n:'ทะเลทราย',g:[0xd9b56a,0xf0d592],sky:0xf2cfa0,t:'rock',h:1.4,f:[0xc78a3a,0xff9a4a]},
+  {n:'ดงซากุระ',g:[0x9fcf86,0xf3bfd0],sky:0xf5cfe0,t:'tree',h:2.6,f:[0xff7fb0,0xffd0e4]}];
+function bio(x,y){const d=dist(x,y)+(noise(x/9,y/9)-.5)*5;return d<18?0:d<30?1:2+Math.floor((d-30)/34)%4}
+const CH=16,chunks=new Map();
+function buildChunk(cx,cz){
+  const g=GRP=new THREE.Group(),x0=cx*CH,z0=cz*CH;
+  const geo=new THREE.PlaneGeometry(CH,CH,32,32);geo.rotateX(-Math.PI/2);geo.translate(x0+CH/2-.5,0,z0+CH/2-.5);
+  const pos=geo.attributes.position,col=new Float32Array(pos.count*3),c=new THREE.Color(),c2=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),rx=Math.round(x),rz=Math.round(z),B=BIOME[bio(rx,rz)];
+    c.set(B.g[0]).lerp(c2.set(B.g[1]),noise(x/4,z/4));
+    if(Math.abs(noise(x/17+40,z/17+40)-.5)<.025)c.lerp(c2.set(0xc9a46a),.75);
+    if(water(rx,rz)){c.set(0x2f8fd0).lerp(c2.set(0x6fd0e8),noise(x*1.5,z*1.5));pos.setY(i,-.12)}
+    c.offsetHSL(0,0,(hsh(x*2,z*2)-.5)*.035);col.set([c.r,c.g,c.b],i*3);
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true})));
+  const obs={},grass=[],bush=[],fl={};
+  for(let z=z0;z<z0+CH;z++)for(let x=x0;x<x0+CH;x++){
+    if(water(x,z))continue;
+    const b=bio(x,z),B=BIOME[b],k=hsh(x,z);
+    if(rock(x,z)){const key=B.t+'|'+(B.h*(hsh(z,x)<.3?1.35:1));(obs[key]=obs[key]||[]).push([x,z])}
+    else if(dist(x,z)>3){const q=[x+hsh(x+1,z)-.5,z+hsh(x,z+1)-.5];if(k<.13&&b!==3&&b!==4)grass.push(q);else if(k<.16)bush.push(q);else if(k>.93)(fl[B.f[x&1]]=fl[B.f[x&1]]||[]).push(q)}
+  }
+  for(const k in obs){const [t,h]=k.split('|');inst(t,obs[k],+h)}
+  inst('dgrass',grass,.3);inst('dbush',bush,.45);
+  for(const k in fl)many(ball(.075),+k,fl[k],.07);
+  GRP=null;g.traverse(o=>{o.frustumCulled=false});scene.add(g);return g;
+}
+function worldUpdate(all){
+  if(all&&blocked(Math.round(me.x),Math.round(me.y))){me.x=me.y=C;hero.position.set(C,0,C)}
+  const cx=Math.floor(me.x/CH),cz=Math.floor(me.y/CH);
+  for(const [k,g] of chunks){const [x,z]=k.split(',').map(Number);
+    if(Math.abs(x-cx)>2||Math.abs(z-cz)>2){scene.remove(g);g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isMesh&&o.geometry.type!=='BufferGeometry')o.geometry.dispose()});chunks.delete(k)}}
+  const need=[];
+  for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++)if(!chunks.has((cx+x)+','+(cz+z)))need.push([cx+x,cz+z,x*x+z*z]);
+  need.sort((a,b)=>a[2]-b[2]);
+  for(const [x,z] of all?need:need.slice(0,1))chunks.set(x+','+z,buildChunk(x,z));
+  const sky=new THREE.Color(BIOME[bio(me.x,me.y)].sky);scene.background.lerp(sky,all?1:.03);scene.fog.color.copy(scene.background);scene.fog.near=14;scene.fog.far=28;
+}
+// ย้ายมอนและหีบที่อยู่ไกลมากมาเกิดใกล้ตัว
+setInterval(()=>{
+  if(paused()||!dyn)return;
+  const far=o=>Math.hypot(o.x-me.x,o.y-me.y)>40;
+  mobs.filter(m=>!m.boss&&far(m)).slice(0,8).forEach(m=>{dyn.remove(m.g);mobs.splice(mobs.indexOf(m),1);spawn();model(mobs[mobs.length-1])});
+  chests.filter(far).slice(0,4).forEach(c=>{dyn.remove(c.g);chests.splice(chests.indexOf(c),1);const n=free();chests.push(n);chestModel(n)});
+},1000);
+// เข็มทิศกลับบ้าน
+document.body.insertAdjacentHTML('beforeend','<div id="home" hidden style="position:fixed;right:10px;top:64px;z-index:2;pointer-events:none;background:#0008;color:#fff;border-radius:16px;padding:3px 10px;font-size:.8rem">🏠 <b style="display:inline-block">↑</b> <span></span></div>');
+setInterval(()=>{const h=$('home');h.hidden=paused()||gap({x:C,y:C})<8;if(h.hidden)return;
+  h.querySelector('b').style.transform=`rotate(${yaw-Math.atan2(C-me.x,C-me.y)}rad)`;h.querySelector('span').textContent=Math.round(gap({x:C,y:C}))+' ม.'},200);
 if(me&&me.cards)play();
 </script>
 </body>
