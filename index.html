@@ -355,7 +355,7 @@ function hit(m,d){fx(m.x,m.y,0xffb02e);
 }
 function fill(){
   (me.deck||[]).forEach((c,i)=>{if(c&&me.cards.includes(c)){slots.forEach((s,j)=>{if(s===c&&j!==i)slots[j]=null});slots[i]=c}});
-  const left=me.cards.filter(c=>!passive(c)&&!slots.includes(c));
+  const left=me.cards.filter(c=>!passive(c)&&!pureP(c)&&!slots.includes(c));
   slots.forEach((s,i)=>{if(!s&&left.length)slots[i]=left.splice(rnd(left.length),1)[0]});
 }
 function attack(){if(atkCd>0||!hero)return;atkCd=.4/(1+spdPct()/100);if(hero.userData.mx&&!(Date.now()<castEnd)){hero.userData.now='';play3(hero,'1H_Melee_Attack_Chop');hero.userData.hold=.6*atkCd/.4}const m=nearest(1.7);if(m)hit(m,4+me.lv+bonus().atk)}
@@ -367,7 +367,7 @@ function skill(i){
   if(h)fx(me.x,me.y,0x4fe08a,true);if(b)fx(me.x,me.y,0x4fc3ff,true);if(SPECIAL.includes(c))fx(me.x,me.y,0xffd24a,true);me.hp=Math.min(max(),me.hp+h);hurtShield+=b;say(n);
   me.mp-=cost;cds[i]=SPECIAL.includes(c)?15:3;
   if(m&&d)hit(m,d+bonus().atk);
-  const left=me.cards.filter(x=>!passive(x)&&!slots.includes(x));
+  const left=me.cards.filter(x=>!passive(x)&&!pureP(x)&&!slots.includes(x));
   if(left.length&&!SPECIAL.includes(c)&&!(me.deck&&me.deck[i]))slots[i]=pick(left);
   hud();
 }
@@ -556,7 +556,7 @@ function drop(m){
 fill=function(){
   if(!me.deck||me.deck.length<5){
     const d=(me.deck||[]).slice(0,5);while(d.length<5)d.push(null);
-    const left=me.cards.filter(c=>!passive(c)&&!d.includes(c));
+    const left=me.cards.filter(c=>!passive(c)&&!pureP(c)&&!d.includes(c));
     me.deck=d.map(c=>c||(left.length?left.splice(rnd(left.length),1)[0]:null));
   }
   slots=me.deck.slice();
@@ -1476,7 +1476,8 @@ skill=function(i){
   castSkill(i);
   if(c&&!(before>0)&&cds[i]>0&&hero)castFx(c);
 };
-// ===== พาสซีฟการ์ดสกิล: ได้ผลเมื่อใส่ไว้ในช่องสกิล =====
+// ===== พาสซีฟการ์ดสกิล: ได้ผลเมื่อใส่ในช่องพาสซีฟ 3 ช่อง =====
+function pureP(c){return !!(SK[c]&&SK[c][1]==='passive')}
 // atk โจมตี, def ป้องกัน, hp เลือด, crit คริ%, spd ตีเร็ว%, hpr/mpr ฟื้นเลือด/มานาต่อวิ, ls ดูดเลือด%, cdr ลดคูลดาวน์%
 const PNAME={atk:['โจมตี +',''],def:['ป้องกัน +',''],hp:['เลือดสูงสุด +',''],crit:['คริ +','%'],spd:['ตีเร็ว +','%'],hpr:['ฟื้นเลือด ','/วิ'],mpr:['ฟื้นมานา +','/วิ'],ls:['ดูดเลือด ','%'],cdr:['ลดคูลดาวน์ ','%'],dmg:['ดาเมจ +','%'],money:['เงิน +','%'],xp:['EXP +','%'],drop:['เรทดรอป +','%']};
 const PAS={
@@ -1494,13 +1495,13 @@ const PCARD={
 'อสรพิษกลืนวิญญาณ':[3,'🐍','พิษ',{ls:6},['drain',420,.6]],'ธารน้ำทิพย์':[3,'💧','น้ำ',{hpr:3},['heal',420,0]]};
 for(const [c,[i,ic,e,p,act]] of Object.entries(PCARD)){
   const [kind,pct,arg]=act||['passive',0,0];
-  PAS[c]=p;SK[c]=[c,kind,pct,arg,e,act?RA[i].n+' · กดใช้ได้ และมีพาสซีฟ':'การ์ดพาสซีฟ ใส่ช่องแล้วได้ผลเอง'];
+  PAS[c]=p;SK[c]=[c,kind,pct,arg,e,act?RA[i].n+' · กดใช้ได้ และมีพาสซีฟ':'การ์ดพาสซีฟ ใส่ช่องพาสซีฟแล้วได้ผลเอง'];
   NEW[c]={e,t:act?typeOf(kind):'ป้องกัน',i};
   CARD_IMG[c]='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="350" viewBox="0 0 200 350"><rect width="200" height="350" rx="14" fill="${EL[e][0]}"/><rect width="200" height="350" rx="14" fill="#000" opacity=".55"/><rect x="10" y="10" width="180" height="330" rx="10" fill="none" stroke="${RA[i].c}" stroke-width="5"/><text x="100" y="200" font-size="90" text-anchor="middle">${ic}</text><text x="100" y="290" font-size="20" fill="#fff" text-anchor="middle">${c}</text></svg>`)));
 }
 document.head.insertAdjacentHTML('beforeend','<style>'+Object.keys(PCARD).map(c=>`#book div[data-c="${c}"],#stats button[data-k="card:${c}"]{border:3px solid ${RA[NEW[c].i].c}}`).join('')+'</style>');
 const pasText=c=>Object.entries(PAS[c]).map(([k,v])=>PNAME[k][0]+v+PNAME[k][1]).join(' · ');
-const psum=k=>me?slots.reduce((a,c)=>a+(c&&PAS[c]&&PAS[c][k]?PAS[c][k]*(['cdr','ls','spd','crit','dmg','money','xp','drop'].includes(k)?1:starMul(star(c))):0),0):0;
+const psum=k=>me?(me.pas||[]).reduce((a,c)=>a+(c&&me.cards.includes(c)&&PAS[c]&&PAS[c][k]?PAS[c][k]*(['cdr','ls','spd','crit','dmg','money','xp','drop'].includes(k)?1:starMul(star(c))):0),0):0;
 const pasBonus=bonus;
 bonus=()=>{const b=pasBonus();return {...b,atk:b.atk+Math.round(psum('atk')),def:b.def+Math.round(psum('def')),hp:b.hp+Math.round(psum('hp'))}};
 const pasCrit=critPct,pasSpd=spdPct;
@@ -1521,7 +1522,7 @@ const pasClick=$('book').onclick;
 $('book').onclick=e=>{
   pasClick(e);
   const el=e.target.closest('[data-c]'),c=el&&el.dataset.c;if(!c||!PAS[c])return;
-  const h=$('card').querySelector('h3');if(h)h.insertAdjacentHTML('afterend',`<p>✦ พาสซีฟ (เมื่อใส่ช่อง): ${pasText(c)}</p>`);
+  const h=$('card').querySelector('h3');if(h)h.insertAdjacentHTML('afterend',`<p>✦ พาสซีฟ (เมื่อใส่ช่องพาสซีฟ): ${pasText(c)}</p>`);
 };
 // ===== การ์ดบัฟ: [ระดับ, ไอคอน, ชนิด, ค่า, วินาที, คำอธิบาย] คูลดาวน์ = 2 เท่าของเวลาบัฟ
 const BCARD={
@@ -1581,6 +1582,40 @@ $('book').onclick=e=>{
   const el=e.target.closest('[data-c]'),b=el&&BCARD[el.dataset.c];if(!b)return;
   $('card').querySelectorAll('dt').forEach(t=>{const d=t.nextElementSibling;if(t.textContent.startsWith('คูลดาวน์'))d.textContent=b[4]*2+' วิ';if(t.textContent==='พลัง'){d.remove();t.remove()}});
   const h=$('card').querySelector('h3');if(h)h.insertAdjacentHTML('afterend',`<p>บัฟ: ${b[5]} นาน ${b[4]} วิ</p>`);
+};
+// ===== ช่องพาสซีฟ 3 ช่อง ในหน้าจัดสกิล =====
+let pSlot=0;
+const pFill=fill;
+fill=function(){
+  me.pas=me.pas||[null,null,null];
+  (me.deck||[]).forEach((c,i)=>{if(c&&pureP(c)){const j=me.pas.indexOf(null);if(j>=0&&!me.pas.includes(c))me.pas[j]=c;me.deck[i]=null;slots[i]=null}});
+  pFill();
+};
+const pShow=showStats;
+showStats=function(){
+  pShow();if(tab!=='deck')return;
+  const box=$('stats').firstElementChild,y=box.scrollTop;
+  box.querySelectorAll('[data-k^="card:"]').forEach(b=>{if(pureP(b.dataset.k.slice(5)))b.remove()});
+  const img=c=>CARD_IMG[c]?`<img src="${CARD_IMG[c]}" alt="">`:'';
+  const btn=(k,t,on)=>`<button data-k="${k}" class="${on?'on':''}">${t}</button>`;
+  box.insertAdjacentHTML('beforeend',`<hr><p>✦ ช่องพาสซีฟ 3 ช่อง (แตะการ์ดซ้ำเพื่อถอด)</p><div class="grid">${me.pas.map((c,i)=>btn('pslot:'+i,c?img(c)+c+starTag(c)+'<br><small>'+pasText(c)+'</small>':'ว่าง '+(i+1),i===pSlot)).join('')}</div><hr><div class="grid">${me.cards.filter(c=>PAS[c]).map(c=>btn('pcard:'+c,img(c)+c+starTag(c)+'<br><small>'+pasText(c)+'</small>',me.pas.includes(c))).join('')}</div>`);
+  box.scrollTop=y;
+};
+$('menu').onclick=showStats;
+const pStats=$('stats').onclick;
+$('stats').onclick=e=>{
+  const el=e.target.closest('[data-k]');if(!el||el.disabled)return;
+  const [a,v]=el.dataset.k.split(':');
+  if(a!=='pslot'&&a!=='pcard')return pStats(e);
+  if(a==='pslot')pSlot=+v;
+  else if(me.pas[pSlot]===v)me.pas[pSlot]=null;
+  else{const j=me.pas.indexOf(v);if(j>=0)me.pas[j]=me.pas[pSlot];me.pas[pSlot]=v;pSlot=(pSlot+1)%3}
+  me.hp=Math.min(me.hp,max());save();showStats();hud();
+};
+const pBook=$('book').onclick;
+$('book').onclick=e=>{
+  pBook(e);
+  const el=e.target.closest('[data-c]');if(el&&pureP(el.dataset.c))$('card').querySelectorAll('button[data-s]').forEach(b=>b.remove());
 };
 if(me&&me.cards)play();
 </script>
