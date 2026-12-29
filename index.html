@@ -68,11 +68,17 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #view.hurt::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 60px #f00;pointer-events:none}
 #card button{margin:3px}
 </style>
+<style>
+#view #full,#view #logbtn{right:8px;width:auto;height:auto;border-radius:8px;padding:5px 10px}
+#view #full{top:52px}#view #logbtn{top:96px}
+#log{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#0b2230b0;border-radius:10px;padding:6px 14px;text-align:center;white-space:nowrap}
+#log:empty,#log.off{display:none}
+</style>
 </head>
 <body>
 <div id="create"><h1>สร้างตัวละคร</h1><p>คุณจะได้การ์ดเริ่มต้น 1 ใบ ที่เหลือต้องออกไปหาเอง</p><input id="name" placeholder="ชื่อตัวละคร" maxlength="16"> <button id="go">เริ่มผจญภัย</button></div>
 <div id="game" hidden>
-<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="open">สมุดการ์ด</button></div>
+<div id="view"><div id="stick"><div></div></div><button id="atk">โจมตี</button><button id="jump">กระโดด</button><button id="s0"></button><button id="s1"></button><button id="s2"></button><button id="s3"></button><div id="top"><div id="me"></div><div id="hp"><i></i></div><p id="foe" role="status"></p><div id="log"></div></div><button id="full">เต็มจอ</button><button id="logbtn">ข้อความ</button><button id="open">สมุดการ์ด</button></div>
 <div id="bookbox" hidden><button id="close">ปิดสมุด</button><div id="book"></div><p><button id="reset">ลบตัวละคร</button></p></div>
 <div id="card" hidden></div>
 <div id="turn">หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น<br>(เปิดหมุนหน้าจออัตโนมัติ)</div>
@@ -90,14 +96,14 @@ const COMMON=[...S.flatMap(s=>RANK.map(r=>s+' '+r)),...T.flatMap(s=>[...RANK,'Pa
 // แพสซีฟ: ทาโรต์ชุดใหญ่ (โจมตี), ♦ (ป้องกัน), เหรียญ (พลังชีวิต) ที่เหลือเป็นแอคทีฟ
 const passive=c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22||c.startsWith('♦ ')||c.startsWith('เหรียญ ');
 const bonus=()=>{const n=f=>me.cards.filter(f).length;return {atk:2*n(c=>SPECIAL.indexOf(c)>=0&&SPECIAL.indexOf(c)<22),def:n(c=>c.startsWith('♦ ')),hp:5*n(c=>c.startsWith('เหรียญ '))}};
-const N=41,C=20,KEY='war-world';
+const N=81,C=40,KEY='war-world';
 const MON=[['สไลม์','ค้างคาวยักษ์'],['โจรป่า','คนเถื่อน'],['โครงกระดูก','อัศวินผี']],COL=[[0x49c95a,0x9a8f86],[0x6d7681,0x35213f],[0xe9e6da,0x8fe3ee]];
-const BOSS=[['ราชาสไลม์',27,20,0],['มังกรป่า',20,7,1],['ราชันเงา',3,3,2]];
+const BOSS=[['ราชาสไลม์',54,40,0],['มังกรป่า',40,14,1],['ราชันเงา',6,6,2]];
 let me=null,mobs=[],chests=[],logs=[],gen=0;
 try{me=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(me))}catch(e){}};
 const say=m=>logs.unshift(m),max=()=>40+me.lv*10+bonus().hp;
-const dist=(x,y)=>Math.max(Math.abs(x-C),Math.abs(y-C)),zone=(x,y)=>dist(x,y)<9?0:dist(x,y)<15?1:2;
+const dist=(x,y)=>Math.max(Math.abs(x-C),Math.abs(y-C)),zone=(x,y)=>dist(x,y)<18?0:dist(x,y)<30?1:2;
 const rock=(x,y)=>dist(x,y)>2&&(x*7+y*13+x*y)%11==0&&!BOSS.some(b=>b[1]==x&&b[2]==y);
 function free(){
   let x,y;
@@ -106,8 +112,8 @@ function free(){
 }
 function setup(){gen++;
   mobs=BOSS.map(([name,x,y,z])=>({name,x,y,z,boss:true}));chests=[];
-  for(let i=0;i<60;i++)spawn();
-  for(let i=0;i<14;i++)chests.push(free());
+  for(let i=0;i<140;i++)spawn();
+  for(let i=0;i<36;i++)chests.push(free());
 }
 function spawn(){const p=free(),z=zone(p.x,p.y),i=rnd(2);mobs.push({...p,z,i,name:MON[z][i]})}
 function gain(special){
@@ -164,7 +170,7 @@ function loadExtra(){
       const box=new THREE.Box3(),v=new THREE.Vector3();
       g.scene.updateMatrixWorld(true);
       g.scene.traverse(o=>{
-        if(!o.isMesh)return;o.frustumCulled=false;
+        if(!o.isMesh)return;o.frustumCulled=false;[].concat(o.material).forEach(m=>m.metalness=0);
         if(o.isSkinnedMesh)o.skeleton.update();
         const p=o.geometry.attributes.position;
         for(let i=0;i<p.count;i++){
@@ -176,7 +182,14 @@ function loadExtra(){
     },undefined,done);
   })));
 }
-const ready=Promise.all([loadModels(),loadExtra()]);
+function loadDecor(){
+  if(!window.THREE||!THREE.GLTFLoader)return Promise.resolve();
+  const loader=new THREE.GLTFLoader();
+  return Promise.all(["dtree", "drock", "dbush", "dgrass"].map(k=>new Promise(done=>loader.load('decor/'+k+'.glb',g=>{
+    g.scene.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(m=>m.metalness=0)});
+    const b=new THREE.Box3().setFromObject(g.scene);g.h=b.max.y-b.min.y;lib[k]=g;done()},undefined,done))));
+}
+const ready=Promise.all([loadModels(),loadExtra(),loadDecor()]);
 function play3(o,n){
   const u=o.userData;if(!u.mx||u.now===n)return;
   const clip=u.clips.find(c=>c.name===n);if(!clip)return;
@@ -207,7 +220,7 @@ function model(m){
     m.max=m.hp=Math.round((14+k*8)*b);m.atk=Math.round((2+k*2)*(m.boss?1.5:1));m.xp=Math.round(k*10*b);m.cd=0;m.g=c;return;
   }
   if(lib[key]){
-    const c=char(key,m.boss?2:1.15);c.position.set(m.x,0,m.y);shadow(m.boss?.6:.35,c);dyn.add(c);
+    const c=char(key,m.boss?2:.95);c.position.set(m.x,0,m.y);shadow(m.boss?.6:.35,c);dyn.add(c);
     m.max=m.hp=Math.round((14+k*8)*b);m.atk=Math.round((2+k*2)*(m.boss?1.5:1));m.xp=Math.round(k*10*b);m.cd=0;m.g=c;return;
   }
   if(m.boss){mesh(ball(.55),[0x2fae40,0x5a3b1c,0x2a1b3d][m.z],0,.55,0,g);mesh(cone(.3,.45,5),0xf2c230,0,1.25,0,g)}
@@ -231,15 +244,19 @@ function init3d(){
   const tiles=[[],[],[]],rocks=[[],[],[]];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){tiles[zone(x,y)].push([x,y]);if(rock(x,y))rocks[zone(x,y)].push([x,y])}
   [0x8fca7a,0x3f7a55,0x8d8a9c].forEach((c,i)=>many(box(1,.2,1),c,tiles[i],-.1));
-  inst('tree',rocks[0],1.5);inst('pine',rocks[1],1.9);inst('rock',rocks[2],.8);
+  inst(lib.dtree?'dtree':'tree',rocks[0],2.6);inst(lib.dpine?'dpine':'pine',rocks[1],3);inst(lib.drock?'drock':'rock',rocks[2],1);
+  const bush=[],grass=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&zone(x,y)<2&&dist(x,y)>3){const k=(x*31+y*17)%23;if(k==0)bush.push([x+.25,y+.2]);else if(k<4)grass.push([x-.2,y+.3])}
+  inst('dbush',bush,.45);inst('dgrass',grass,.25);
   const deco=[[],[]];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!rock(x,y)&&(x*13+y*29)%9==0)deco[(x+y)%2].push([x+.3,y-.25]);
   many(ball(.07),0xfff1a0,deco[0],.06);many(ball(.07),0xff8fb3,deco[1],.06);
-  const sea=mesh(new THREE.PlaneGeometry(120,120),0x2f86c4,C,-.25,C,scene);sea.rotation.x=-Math.PI/2;
+  const sea=mesh(new THREE.PlaneGeometry(220,220),0x2f86c4,C,-.25,C,scene);sea.rotation.x=-Math.PI/2;
   if(lib.house){const h=lib.house.scene.clone();h.scale.setScalar(1.4/lib.house.h);h.position.set(C,0,C-1);scene.add(h)}
+  scene.traverse(o=>{if(o.isInstancedMesh)o.frustumCulled=false});
   dyn=new THREE.Group();scene.add(dyn);
   hero=new THREE.Group();scene.add(hero);
-  if(lib.hero){hero=char('hero',1.2);scene.add(hero)}else mesh(cone(.27,.8),0x2456c9,0,.4,0,hero);
+  if(lib.hero){hero=char('hero',.95);scene.add(hero)}else mesh(cone(.27,.8),0x2456c9,0,.4,0,hero);
   shadow(.32,hero);
   mobs.forEach(model);chests.forEach(chestModel);size();return true;
 }
@@ -367,7 +384,7 @@ function play(){
 }
 $('go').onclick=()=>{
   const name=$('name').value.trim()||'นักผจญภัย';
-  me={name,lv:1,xp:0,hp:50,x:C,y:C,cards:[pick(COMMON)]};
+  me={name,lv:1,xp:0,hp:50,x:C,y:C,big:1,cards:[pick(COMMON)]};
   logs=[];say('ได้การ์ดเริ่มต้น: '+me.cards[0]);play();
 };
 const press=(id,fn)=>$(id).onpointerdown=e=>{e.preventDefault();fn()};
@@ -420,6 +437,13 @@ $('reset').onclick=()=>{
   try{localStorage.removeItem(KEY)}catch(e){}
   armed=false;$('reset').textContent='ลบตัวละคร';me=null;hero=null;$('bookbox').hidden=true;$('game').hidden=true;$('create').hidden=false;
 };
+$('full').onclick=()=>{
+  if(document.fullscreenElement)return document.exitFullscreen();
+  const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+  if(p)p.then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+};
+$('logbtn').onclick=()=>$('log').classList.toggle('off');
+if(me&&!me.big){me.x+=20;me.y+=20;me.big=1;save()}
 if(me&&me.cards)play();
 </script>
 </body>
