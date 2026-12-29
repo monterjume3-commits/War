@@ -1046,24 +1046,76 @@ if(me&&me.cards&&me.own){
     if(Object.values(me.equip||{}).includes(id)){me.wear=me.wear||{};me.wear[slotOf(c)]=c}}
   delete me.own;delete me.equip;save();
 }
+let fsel='มีดสั้น',got=null;
+const MATS={'เจลสไลม์':'🟢','เศษเหล็ก':'⚙','กระดูก':'🦴','คริสตัลบอส':'💎'};
+const canMake=r=>Object.entries(r.need).every(([n,q])=>((me.mat||{})[n]||0)>=q);
+const rc=c=>RA[NEW[c].i].c, face=r=>r.out?`<img src="${CARD_IMG[r.out]}" alt="">`:`<span class="q">${r.id==='rare'?'★':'?'}</span>`;
+// บอกว่าการ์ดใบนี้ให้อะไร ที่ระดับดาว n
+function gives(c,n){
+  if(GEAR[c]){
+    const t=slotOf(c),cur=worn(t);
+    return `<small>ของสวมใส่ ช่อง${t} · เปิดดูในกระเป๋า</small><dl>${STATS.map(([nm,x])=>{const v=Math.round(GEAR[c][x]*starMul(n)),o=cur?gearStat(cur,x):0,d=v-o;
+      return v||o?`<dt>${nm}</dt><dd>+${v}${cur&&d?`<em class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</em>`:''}</dd>`:''}).join('')}</dl><small>${cur?'เทียบกับ '+cur+' ที่ใส่อยู่':'ช่องนี้ยังว่าง'}</small>`;
+  }
+  const k=SK[c];if(!k)return '';
+  return `<small>การ์ดสกิล · ใส่ในแท็บจัดสกิล</small><p class="desc">${k[5]}</p><small>มานา ${RA[NEW[c].i].mp} · คูลดาวน์ ${RA[NEW[c].i].cd} วิ</small>`;
+}
+function forgeHTML(){
+  const r=RECIPE.find(x=>x.id===fsel)||RECIPE[0],c=r.out,has=c&&me.cards.includes(c),mat=me.mat||{};
+  const next=c?(has?Math.min(5,star(c)+1):1):0;
+  const odds=r.id==='rare'?'ตำนาน 50% · แรร์ 50%':'ตำนาน 1% · แรร์ 12% · คอมมอน 87%';
+  const what=c?`<h4 style="color:${rc(c)}">${c}</h4><small style="color:${rc(c)}">${RA[NEW[c].i].n} · ${!has?'ยังไม่มี จะได้ใบใหม่':star(c)<5?`มีแล้ว ★${star(c)} จะขึ้นเป็น ★${next}`:'★5 เต็มแล้ว คราฟอีกไม่เพิ่ม'}</small>${gives(c,next)}`
+    :`<h4>${r.n}</h4><p class="desc">สุ่มได้การ์ดสกิลหรือของสวมใส่ 1 ใบ</p><small>${odds}</small>`;
+  const need=Object.entries(r.need).map(([n,q])=>`<span class="${(mat[n]||0)>=q?'ok':'no'}">${MATS[n]} ${n} <b>${mat[n]||0}/${q}</b></span>`).join('');
+  return `<nav><button class="on">⚒ ช่างตีเหล็ก</button><button data-k="close" aria-label="ปิด">✕</button></nav>
+  <div class="mats">${Object.entries(MATS).map(([n,i])=>`<span>${i} ${mat[n]||0}<small>${n}</small></span>`).join('')}</div>
+  <div class="forge"><div class="detail" style="--r:${c?rc(c):'#e0b64a'}"><div class="big">${face(r)}</div><div>${what}</div>
+    <div class="need">${need}</div><button class="make" data-k="mk:${r.id}" ${canMake(r)&&!(has&&star(c)>=5)?'':'disabled'}>${canMake(r)?'คราฟ':'วัตถุดิบไม่พอ'}</button></div>
+  <div class="list">${RECIPE.map(x=>`<button data-k="fsel:${x.id}" class="it ${x===r?'sel':''} ${canMake(x)?'can':''}" style="--r:${x.out?rc(x.out):'#e0b64a'}">${face(x)}<small>${x.out||(x.id==='rare'?'สุ่มพิเศษ':'สุ่ม')}</small></button>`).join('')}</div></div>
+  ${got?`<div class="got"><div style="--r:${rc(got.c)}"><b>ได้รับ</b><img src="${CARD_IMG[got.c]}" alt=""><h4>${got.c} ★${star(got.c)}</h4><small>${got.dup?'ได้ซ้ำ':'ใบใหม่'} · ${GEAR[got.c]?'อยู่ในกระเป๋า':'อยู่ในแท็บจัดสกิล'}</small><button data-k="fok:x">ตกลง</button></div></div>`:''}`;
+}
 const bagStats=showStats;
 showStats=function(){
+  const old=$('stats').querySelector('.list'),y=old?old.scrollTop:0;
   bagStats();
   const sec=$('stats').firstElementChild;
+  sec.classList.toggle('smith',tab==='craft');
   if(tab!=='craft'){sec.querySelector('[data-k="tab:craft"]')?.remove();return}
-  const y=sec.scrollTop,mat=me.mat||{};
-  sec.innerHTML=`<nav><button class="on">ช่างตีเหล็ก</button><button data-k="close">✕</button></nav><p>${['เจลสไลม์','เศษเหล็ก','กระดูก','คริสตัลบอส'].map(n=>`${n} ${mat[n]||0}`).join(' · ')}</p>`+RECIPE.map(r=>{
-    const ok=Object.entries(r.need).every(([n,q])=>(mat[n]||0)>=q);
-    return `<p>${r.out?`<img src="${CARD_IMG[r.out]}" alt="" width="40">`:''}<span style="flex:1"><b>${r.out||r.n}</b><br><small>${Object.entries(r.need).map(([n,q])=>n+' '+q).join(', ')}</small></span><button data-k="mk:${r.id}" ${ok?'':'disabled'}>คราฟ</button></p>`}).join('');
-  sec.scrollTop=y;
+  sec.innerHTML=forgeHTML();
+  sec.querySelector('.list').scrollTop=y;
 };
 const bagClick=$('stats').onclick;
 $('stats').onclick=e=>{
   const el=e.target.closest('[data-k]');
   if(el&&!el.disabled){const [a,v]=el.dataset.k.split(':'),r=a==='mk'&&RECIPE.find(x=>x.id===v);
-    if(r&&Object.entries(r.need).every(([n,q])=>(me.mat[n]||0)>=q)){for(const n in r.need)me.mat[n]-=r.need[n];r.out?giveCard(r.out):gain(r.id==='rare')}}
+    if(a==='fsel')fsel=v;
+    if(a==='fok'||a==='close')got=null;
+    if(r&&canMake(r)){
+      for(const n in r.need)me.mat[n]-=r.need[n];
+      const cards=me.cards.slice(),dup={...me.dup};
+      r.out?giveCard(r.out):gain(r.id==='rare');
+      const c=me.cards.find(x=>!cards.includes(x))||Object.keys(me.dup||{}).find(x=>me.dup[x]!==dup[x]);
+      if(c)got={c,dup:cards.includes(c)};
+    }}
   bagClick(e);
 };
+document.head.insertAdjacentHTML('beforeend',`<style>
+#stats section.smith{width:min(820px,96vw);height:min(520px,94vh);max-height:94vh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.smith nav button:last-child{flex:0 0 56px!important}
+.mats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0;text-align:center;font-weight:700;font-size:.85rem}.mats span{background:#0006;border-radius:6px;padding:3px}.mats small{display:block;font-weight:400;font-size:.6rem;opacity:.7}
+.forge{flex:1;min-height:0;display:grid;grid-template-rows:auto 1fr;gap:8px}
+.detail{border:2px solid var(--r);border-radius:10px;background:#07131a;padding:8px;display:grid;grid-template-columns:76px 1fr;gap:6px 10px;align-content:start;overflow:auto}
+.detail h4,.got h4{margin:0}.detail dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:4px 0;font-size:.85rem}.detail dd{margin:0}.detail dd em{font-style:normal;margin-left:6px}.desc{display:block!important;background:none!important;padding:0!important;margin:4px 0!important;font-size:.85rem}
+.big img,.big .q{width:76px;height:76px;object-fit:cover;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.need{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;font-size:.75rem}.need span{border-radius:6px;padding:2px 7px;border:1px solid}.need .ok{color:#7be89a}.need .no{color:#ff8a7b}
+#stats button.make{grid-column:1/-1;position:sticky;bottom:-8px;background:#e0b64a;color:#222;font-weight:700;padding:9px}#stats button.make:disabled{opacity:1;background:#3a4a52;color:#aab}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px;overflow:auto;align-content:start;min-height:0}
+#stats button.it{position:relative;padding:2px;border:2px solid var(--r);background:#0d1b22;font-size:.6rem;display:flex;flex-direction:column;align-items:center}
+.it img,.it .q{width:100%;aspect-ratio:1;object-fit:cover;display:flex;align-items:center;justify-content:center}.q{font-size:2rem;color:#e0b64a}
+#stats button.it.sel{background:#3b5a68;outline:2px solid #fff}.it.can::after{content:'✓';position:absolute;top:0;right:0;background:#3fbf68;padding:0 4px;border-radius:0 6px}
+.got{position:absolute;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;z-index:9}.got>div{border:3px solid var(--r);border-radius:12px;background:#0b1d26;padding:10px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}.got img{height:min(180px,40vh)}
+@media(min-width:620px){.forge{grid-template-rows:minmax(0,1fr);grid-template-columns:300px 1fr}}
+</style>`);
 $('menu').onclick=()=>{if(tab==='craft')tab='stat';showStats()};
 document.body.insertAdjacentHTML('beforeend','<button id="npcbtn" hidden style="position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:3;padding:10px 18px;border-radius:10px;border:2px solid #e0b64a;background:#16323f;color:#fff;font:inherit">⚒ คุยกับช่างตีเหล็ก</button>');
 const NPC={x:C-2,y:C+1};
