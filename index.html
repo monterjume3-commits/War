@@ -518,7 +518,7 @@ const RECIPE=[
  {id:'rare',n:'★ การ์ดพิเศษ',need:{'คริสตัลบอส':2,'กระดูก':5}}];
 function gear(){const g={atk:0,def:0,hp:0};Object.values(me.equip||{}).forEach(id=>{const r=RECIPE.find(x=>x.id===id);if(r)for(const k in g)g[k]+=r[k]||0});return g}
 function drop(m){
-  const n=m.boss?'คริสตัลบอส':['เจลสไลม์','เศษเหล็ก','กระดูก'][m.z],q=m.boss?1:1+rnd(2);
+  const n=m.boss?'คริสตัลบอส':['เจลสไลม์','เศษเหล็ก','กระดูก'][m.z],q=m.boss?1+rnd(2):1+rnd(3);
   me.mat=me.mat||{};me.mat[n]=(me.mat[n]||0)+q;say(`ได้ ${n} x${q}`);
 }
 fill=function(){
@@ -618,11 +618,14 @@ info=c=>{const k=NEW[c];return k?[c,k.t=='โจมตี'?power(c):0,0,k.t=='�
 const oldAbout=about;
 about=c=>{const k=NEW[c];if(!k)return oldAbout(c);const p=power(c),n=star(c);
   return `${RA[k.i].n} · ★${n}<br>พลังโจมตี ${atkBase()} × ${RA[k.i].pct}% × ${n} ดาว = ${p}<br>ธาตุ${k.e} (${EL[k.e][2]})<br>${k.t=='โจมตี'?'โจมตี '+p:k.t=='ป้องกัน'?'โล่ '+p:'อัญเชิญ พลังโจมตี '+Math.round(p/2)+' นาน '+(8+k.i*6)+' วิ'}<br>มานา ${RA[k.i].mp} · คูลดาวน์ ${RA[k.i].cd} วิ`};
+// เรทการ์ด [ตำนาน, แรร์] ที่เหลือเป็นคอมมอน (sp = บอส/หีบโชคดี/คราฟการ์ดพิเศษ)
+const RATE={normal:[.03,.20],special:[.50,.50]};
 gain=function(sp){
-  const roll=Math.random(),i=sp?(roll<.4?2:1):(roll<.8?0:1);
+  const [leg,rare]=RATE[sp?'special':'normal'],roll=Math.random(),i=roll<leg?2:roll<leg+rare?1:0;
   const c=pick(Object.keys(NEW).filter(c=>NEW[c].i==i));
   if(me.cards.includes(c)){me.dup=me.dup||{};me.dup[c]=(me.dup[c]||0)+1;say(`การ์ดซ้ำ: ${c} เป็น ★${star(c)} (ความสามารถ ×${star(c)})`)}
   else{me.cards.push(c);say('ได้การ์ด: '+c)}
+  if(i)reveal(c);
 };
 let pets=[];
 const paused=()=>!me||!hero||!$('bookbox').hidden||!$('stats').hidden;
@@ -746,10 +749,36 @@ $('book').onclick=e=>{
     k.t=='โจมตี'?['ดาเมจ',p]:k.t=='ป้องกัน'?['โล่',p]:['พลังสัตว์อัญเชิญ',`${Math.round(p/2)} · ${8+k.i*6} วิ`],
     ['มานา',r.mp],['คูลดาวน์',r.cd+' วิ']];
   $('card').style.setProperty('--r',r.c);
-  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><span class="chip">${r.n}</span><span class="chip">★${n}</span><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>พลังโจมตี ${atkBase()} × ${r.pct}% × ${n} ดาว = ${p}</small><button>ปิด</button></section>`;
+  $('card').innerHTML=`${im?`<img src="${im}" alt="">`:''}<section><h3>${c}</h3><span class="chip">${r.n}</span><span class="chip">★${n}</span><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>พลังโจมตี ${atkBase()} × ${r.pct}% × ${n} ดาว = ${p}</small><small>เพิ่มดาว: ได้ใบนี้ซ้ำอีก 1 ใบ จะเป็น ★${n+1} (×${n+1}) · จากมอน บอส หีบ ซื้อ หรือคราฟการ์ด</small><button>ปิด</button></section>`;
   $('card').hidden=false;
 };
 $('card').onclick=e=>{if(e.target.id=='card'||e.target.tagName=='BUTTON')$('card').hidden=true};
+// เอฟเฟกต์ตอนได้การ์ดแรร์/ตำนาน (เข้าคิวทีละใบ)
+document.head.insertAdjacentHTML('beforeend',`<style>
+#reveal{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;pointer-events:none;background:#000a;animation:rvfade 2.2s forwards}
+#reveal .rays{position:absolute;left:50%;top:50%;width:160vmax;height:160vmax;margin:-80vmax;background:repeating-conic-gradient(var(--r) 0 6deg,transparent 6deg 20deg);opacity:.22;border-radius:50%;animation:rvspin 6s linear infinite}
+#reveal img{position:relative;height:min(62vh,260px);border-radius:9px;box-shadow:0 0 40px 8px var(--r);animation:rvpop .6s cubic-bezier(.2,1.6,.4,1)}
+#reveal b{position:relative;color:var(--r);font:800 22px system-ui;text-shadow:0 2px 6px #000}
+#reveal .s{position:absolute;left:50%;top:50%;color:var(--r);font-size:18px;animation:rvfly 1.4s ease-out forwards}
+#reveal.leg{animation:rvfade 2.8s forwards}
+#reveal.leg::after{content:'';position:absolute;inset:0;background:#fff6c8;opacity:0;animation:rvflash .5s}
+@keyframes rvpop{from{transform:scale(.1) rotateY(540deg)}to{transform:scale(1)}}
+@keyframes rvspin{to{transform:rotate(360deg)}}
+@keyframes rvfade{0%,80%{opacity:1}100%{opacity:0}}
+@keyframes rvflash{from{opacity:.9}to{opacity:0}}
+@keyframes rvfly{to{transform:translate(var(--x),var(--y)) rotate(360deg);opacity:0}}
+</style>`);
+const queue=[];
+function reveal(c){queue.push(c);if(queue.length==1)showReveal()}
+function showReveal(){
+  const c=queue[0],k=NEW[c],leg=k.i==2,e=document.createElement('div');
+  e.id='reveal';e.className=leg?'leg':'';e.style.setProperty('--r',RA[k.i].c);
+  e.innerHTML=`<div class="rays"></div>${CARD_IMG[c]?`<img src="${CARD_IMG[c]}" alt="">`:''}<b>${leg?'✨ ตำนาน! ✨':'แรร์!'} ${c}${star(c)>1?' ★'+star(c):''}</b>`+
+    Array.from({length:leg?36:16},()=>{const a=Math.random()*6.283,d=30+Math.random()*30;return `<span class="s" style="--x:${Math.cos(a)*d}vw;--y:${Math.sin(a)*d}vw">✦</span>`}).join('');
+  document.body.append(e);
+  if(navigator.vibrate)navigator.vibrate(leg?[80,60,200]:60);
+  setTimeout(()=>{e.remove();queue.shift();if(queue.length)showReveal()},leg?2800:2200);
+}
 if(me&&me.cards)play();
 </script>
 </body>
