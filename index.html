@@ -1609,7 +1609,7 @@ showStats=function(){
     `<hr><h3>การ์ดพาสซีฟ</h3>${tiers(own.filter(c=>PAS[c]),'pcard',me.pas)}`;
   box.scrollTop=y;
 };
-$('menu').onclick=showStats;
+// MENUFIX: ใช้ปุ่มเมนูเดิมของเกม
 const pStats=$('stats').onclick;
 $('stats').onclick=e=>{
   const el=e.target.closest('[data-k]');if(!el||el.disabled)return;
